@@ -13,13 +13,15 @@ from __future__ import annotations
 import json
 import logging
 import os
+import queue
+import threading
 import time
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -147,6 +149,56 @@ def chat(req: ChatRequest, request: Request):
         if getattr(e, "status_code", None) == 429:
             raise HTTPException(429, "The free AI tier is busy. Please wait 30 seconds and ask again.")
         raise HTTPException(502, "The assistant could not answer right now. Please try again.")
+
+
+@app.post("/api/chat/stream")
+def chat_stream(req: ChatRequest, request: Request):
+    """Same as /api/chat, but streams progress as Server-Sent Events so the UI can show what the agent is doing:
+    event: step   {"type": "thinking"|"tool"|"waiting", "label": ..., "seconds"?: n}
+    event: answer {"answer", "tool_calls", "sources", "seconds"}
+    event: error  {"status", "detail"}
+    """
+    if req.messages[-1].role != "user":
+        raise HTTPException(422, "The last message must be from the user")
+    if not agent.ready():
+        raise HTTPException(503, "The live assistant is not configured on this server (no AI API key).")
+    _rate_limit(request.client.host if request.client else "unknown")
+    history = [m.model_dump() for m in req.messages]
+    events: queue.Queue = queue.Queue()
+    started = time.time()
+
+    def work():
+        try:
+            result = agent.answer(history, on_step=lambda st: events.put(("step", st)))
+            result["seconds"] = round(time.time() - started, 1)
+            _append("chat_log.jsonl", {"question": history[-1]["content"], "answer": result["answer"],
+                                       "tools": result["tool_calls"], "seconds": result["seconds"]})
+            events.put(("answer", result))
+        except Exception as e:
+            log.exception("chat failed: %s", type(e).__name__)
+            busy = getattr(e, "status_code", None) == 429
+            events.put(("error", {"status": 429 if busy else 502,
+                                  "detail": "The free AI tier is busy. Please wait 30 seconds and ask again."
+                                  if busy else "The assistant could not answer right now. Please try again."}))
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def stream():
+        while True:
+            try:
+                item = events.get(timeout=15)
+            except queue.Empty:
+                yield ": keep-alive\n\n"  # stop proxies from closing an idle connection
+                continue
+            if item is None:
+                return
+            name, data = item
+            yield f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/feedback")

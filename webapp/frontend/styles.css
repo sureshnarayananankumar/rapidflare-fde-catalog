@@ -96,3 +96,7 @@ details.more{margin-top:8px;font-size:12px;color:var(--mute)}
 details.more summary{cursor:pointer}
 details.more ul{margin:6px 0 0;padding-left:18px}
 details.more code{font:12px ui-monospace,Consolas,monospace}
+.prog{display:flex;gap:10px;align-items:baseline;color:var(--mute)}
+.prog .clock{font:600 13px ui-monospace,Consolas,monospace;color:var(--acc);min-width:52px}
+.steps{margin-top:6px;font-size:12px;color:var(--ok)}
+.took{font-weight:400;color:var(--mute);margin-left:4px}

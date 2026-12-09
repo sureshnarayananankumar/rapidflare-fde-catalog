@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
+from typing import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -24,6 +26,20 @@ from .catalog import Catalog, FilterError
 PROMPT_FILE = Path(__file__).with_name("system_prompt.md")
 log = logging.getLogger("assistant")
 MAX_TOOL_ROUNDS = 6
+MAX_RATE_LIMIT_WAITS = 2      # free tiers: wait out a 429 at most twice per model call
+MAX_RATE_LIMIT_SECONDS = 40   # ... and never longer than this in one wait
+
+STEP_LABELS = {
+    "list_products": "Finding the products you mentioned",
+    "get_products": "Reading datasheet specs",
+    "search_products": "Filtering all 20 products",
+    "list_columns": "Checking which specs exist",
+}
+Step = Callable[[dict[str, Any]], None]
+
+
+def _noop(_: dict[str, Any]) -> None:
+    pass
 
 TOOLS = [
     {
@@ -157,6 +173,25 @@ def column_index(catalog: Catalog) -> str:
     return "\n".join(f"- {g}: " + ", ".join(cols) for g, cols in groups.items())
 
 
+def _tool_step(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    label = STEP_LABELS.get(name, "Looking it up")
+    if name == "get_products" and args.get("ids"):
+        n = len(args["ids"])
+        label = f"Reading {n} datasheet{'s' if n > 1 else ''}"
+    if name == "search_products" and args.get("filters"):
+        label = f"Filtering all 20 products on {len(args['filters'])} requirements"
+    return {"type": "tool", "tool": name, "label": label}
+
+
+def _retry_after(e: Exception) -> int:
+    """Seconds to wait, from the provider's Retry-After header (capped); 10 s if absent."""
+    try:
+        v = float(getattr(e, "response").headers.get("retry-after"))
+    except Exception:
+        v = 10
+    return int(max(1, min(v + 1, MAX_RATE_LIMIT_SECONDS)))
+
+
 def _sources(result: Any, acc: set[tuple[str, int]]) -> None:
     """Collect (datasheet, page) pairs from a tool result for the UI's source list."""
     if isinstance(result, dict):
@@ -185,14 +220,16 @@ class Agent:
     def ready(self) -> bool:
         return self.client is not None
 
-    def answer(self, history: list[dict[str, str]]) -> dict[str, Any]:
+    def answer(self, history: list[dict[str, str]], on_step: Step = _noop) -> dict[str, Any]:
+        """on_step receives progress events for the UI: thinking / tool / waiting."""
         if not self.client:
             raise RuntimeError("No LLM API key configured")
         if self.kind == "openai":
-            return self._answer_openai(history)
+            return self._answer_openai(history, on_step)
         messages: list[dict[str, Any]] = [{"role": m["role"], "content": m["content"]} for m in history]
         trace, sources = [], set()
-        for _ in range(MAX_TOOL_ROUNDS + 1):
+        for rnd in range(MAX_TOOL_ROUNDS + 1):
+            on_step({"type": "thinking", "label": "Writing the answer" if rnd else "Reading your question"})
             resp = self.client.messages.create(model=self.model, max_tokens=1600, system=self.system,
                                                tools=TOOLS, messages=messages)
             if resp.stop_reason != "tool_use":
@@ -204,6 +241,7 @@ class Agent:
             for block in resp.content:
                 if block.type != "tool_use":
                     continue
+                on_step(_tool_step(block.name, block.input))
                 result = run_tool(self.catalog, block.name, block.input)
                 _sources(result, sources)
                 trace.append({"tool": block.name, "input": block.input})
@@ -213,13 +251,14 @@ class Agent:
         return {"answer": "I couldn't finish that lookup. Please rephrase or narrow the question.",
                 "tool_calls": trace, "sources": []}
 
-    def _answer_openai(self, history: list[dict[str, str]]) -> dict[str, Any]:
+    def _answer_openai(self, history: list[dict[str, str]], on_step: Step = _noop) -> dict[str, Any]:
         """Same loop for OpenAI-compatible APIs (Groq, Gemini, OpenAI...)."""
         messages: list[dict[str, Any]] = [{"role": "system", "content": self.system}]
         messages += [{"role": m["role"], "content": m["content"]} for m in history]
         trace, sources = [], set()
-        for _ in range(MAX_TOOL_ROUNDS + 1):
-            resp = self._create_with_fallback(messages)
+        for rnd in range(MAX_TOOL_ROUNDS + 1):
+            on_step({"type": "thinking", "label": "Writing the answer" if rnd else "Reading your question"})
+            resp = self._create_with_fallback(messages, on_step)
             msg = resp.choices[0].message
             calls = msg.tool_calls or []
             if not calls:
@@ -234,6 +273,7 @@ class Agent:
                     args = json.loads(c.function.arguments or "{}")
                 except json.JSONDecodeError:
                     args = {}
+                on_step(_tool_step(c.function.name, args))
                 result = run_tool(self.catalog, c.function.name, args)
                 _sources(result, sources)
                 trace.append({"tool": c.function.name, "input": args})
@@ -242,10 +282,10 @@ class Agent:
         return {"answer": "I couldn't finish that lookup. Please rephrase or narrow the question.",
                 "tool_calls": trace, "sources": []}
 
-    def _create_with_fallback(self, messages: list[dict[str, Any]]):
+    def _create_with_fallback(self, messages: list[dict[str, Any]], on_step: Step = _noop):
         """Call the current model; if the key may not use it (404 / model not found), move to the next one
         and remember the choice for later requests."""
-        retried = False
+        retried, waits = False, 0
         while True:
             try:
                 return self.client.chat.completions.create(model=self.model, messages=messages, tools=OPENAI_TOOLS,
@@ -253,6 +293,14 @@ class Agent:
             except Exception as e:  # openai.NotFoundError, or a 400 naming the model
                 status = getattr(e, "status_code", None)
                 text = str(e).lower()
+                if status == 429 and waits < MAX_RATE_LIMIT_WAITS:
+                    waits += 1
+                    secs = _retry_after(e)
+                    log.info("rate limited; waiting %ss (%s/%s)", secs, waits, MAX_RATE_LIMIT_WAITS)
+                    on_step({"type": "waiting", "seconds": secs,
+                             "label": "The free AI tier is busy. Waiting for a free slot"})
+                    time.sleep(secs)
+                    continue
                 if status == 400 and "tool call validation failed" in text and not retried:
                     retried = True  # the model wrote bad tool arguments: ask once more
                     log.warning("tool call rejected by provider; retrying once")

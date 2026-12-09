@@ -102,11 +102,11 @@ function extras(bot, res, q){
     const byFile = {};
     res.sources.forEach(s => { (byFile[s.datasheet] = byFile[s.datasheet] || new Set()).add(s.page); });
     const items = Object.entries(byFile).map(([f, ps]) => `<li>${esc(f)}, p.${[...ps].sort().join(', p.')}</li>`).join('');
-    bot.insertAdjacentHTML('beforeend', `<details class="more"><summary>Sources (${Object.keys(byFile).length} datasheets)</summary><ul>${items}</ul></details>`);
+    bot.insertAdjacentHTML('beforeend', `<details class="more"><summary>Sources (${Object.keys(byFile).length} datasheet${Object.keys(byFile).length === 1 ? '' : 's'})</summary><ul>${items}</ul></details>`);
   }
   if (res.tool_calls && res.tool_calls.length) {
     const items = res.tool_calls.map(t => `<li><code>${esc(t.tool)}(${esc(JSON.stringify(t.input))})</code></li>`).join('');
-    bot.insertAdjacentHTML('beforeend', `<details class="more"><summary>How I found this (${res.tool_calls.length} lookups)</summary><ul>${items}</ul></details>`);
+    bot.insertAdjacentHTML('beforeend', `<details class="more"><summary>How I found this (${res.tool_calls.length} lookup${res.tool_calls.length === 1 ? '' : 's'})</summary><ul>${items}</ul></details>`);
   }
   const bar = document.createElement('div'); bar.className = 'acts';
   bar.innerHTML = '<span>Was this helpful?</span><button data-v="yes" aria-pressed="false">Yes</button><button data-v="no" aria-pressed="false">No</button><span class="sp"></span><button data-c="1">Copy</button>';
@@ -119,33 +119,82 @@ function extras(bot, res, q){
   bot.appendChild(bar);
 }
 
+// Read a Server-Sent Events stream from a POST response; call onEvent(name, data) for each event.
+async function readSSE(resp, onEvent){
+  const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = '';
+  for (;;) {
+    const {value, done} = await reader.read(); if (done) break;
+    buf += dec.decode(value, {stream: true});
+    let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const block = buf.slice(0, i); buf = buf.slice(i + 2);
+      let name = 'message', data = '';
+      block.split('\n').forEach(l => { if (l.startsWith('event: ')) name = l.slice(7); else if (l.startsWith('data: ')) data += l.slice(6); });
+      if (data) onEvent(name, JSON.parse(data));
+    }
+  }
+}
+
+// Live progress line under "Product Assistant": elapsed time + what the agent is doing (+ countdown when waiting).
+function progress(body){
+  const t0 = performance.now(); let label = 'Reading your question', waitUntil = 0;
+  body.innerHTML = '<div class="prog"><span class="clock">0.0s</span><span class="lbl"></span></div><div class="steps"></div>';
+  const clock = body.querySelector('.clock'), lbl = body.querySelector('.lbl'), steps = body.querySelector('.steps');
+  const tick = () => {
+    clock.textContent = ((performance.now() - t0) / 1000).toFixed(1) + 's';
+    const left = Math.ceil((waitUntil - performance.now()) / 1000);
+    lbl.textContent = left > 0 ? `${label} · ${left}s` : label + '…';
+  };
+  const timer = setInterval(tick, 100); tick();
+  return {
+    step(st){
+      if (st.type === 'tool') { const li = document.createElement('div'); li.textContent = '✓ ' + st.label; steps.appendChild(li); }
+      label = st.label; waitUntil = st.type === 'waiting' ? performance.now() + st.seconds * 1000 : 0; tick();
+    },
+    stop(){ clearInterval(timer); return (performance.now() - t0) / 1000; },
+  };
+}
+
 async function ask(q, demoItem){
   if (busy) return;
   busy = true; $('go').disabled = true; $('q').value = '';
   $('intro')?.remove();
   const when = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
   add('you', d => { const t = document.createElement('div'); t.className = 't'; t.textContent = q; const m = document.createElement('div'); m.className = 'meta'; m.textContent = 'You · ' + when; d.append(t, m); });
-  const bot = add('bot', d => { d.innerHTML = '<div class="who"><span class="av" aria-hidden="true">PA</span>Product Assistant</div><div class="body wait">Looking this up in the datasheets…</div>'; });
-  const body = bot.querySelector('.body');
+  const bot = add('bot', d => { d.innerHTML = '<div class="who"><span class="av" aria-hidden="true">PA</span>Product Assistant<span class="took"></span></div><div class="body"></div>'; });
+  const body = bot.querySelector('.body'), took = bot.querySelector('.took');
+  const prog = progress(body);
   try {
     let res;
     if (live) {
       history.push({role:'user', content:q});
       try {
-        res = await api('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: history.slice(-12)})});
+        const resp = await fetch('/api/chat/stream', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: history.slice(-12)})});
+        if (!resp.ok) { const b = await resp.json().catch(() => ({})); throw Object.assign(new Error(b.detail || resp.statusText), {status: resp.status}); }
+        let err = null;
+        await readSSE(resp, (name, data) => {
+          if (name === 'step') prog.step(data);
+          else if (name === 'answer') res = data;
+          else if (name === 'error') err = Object.assign(new Error(data.detail), {status: data.status});
+          $('thread').scrollTop = $('thread').scrollHeight;
+        });
+        if (err) throw err;
+        if (!res) throw new Error('The connection closed before the answer arrived. Please ask again.');
         history.push({role:'assistant', content:res.answer});
-      } catch (err) { history.pop(); throw err; }
+      } catch (e) { history.pop(); throw e; }
     } else if (demoItem) {
       res = {answer: demoItem.recorded_answer, sources: [], tool_calls: []};
       body.insertAdjacentHTML('beforebegin', '<div class="rec">Recorded answer from the live assistant (9 Dec 2026). Add an AI key on the server for live answers.</div>');
     } else {
       throw Object.assign(new Error('The live assistant is not configured on this server. Try one of the suggested questions to see recorded answers.'), {status: 503});
     }
-    body.classList.remove('wait'); body.innerHTML = md(res.answer);
+    const secs = prog.stop();
+    took.textContent = live ? ` · answered in ${(res.seconds ?? secs).toFixed(1)}s` : '';
+    body.innerHTML = md(res.answer);
     extras(bot, res, q);
   } catch (err) {
-    body.classList.remove('wait');
-    body.textContent = err.message || 'Something went wrong. Try again.';
+    const secs = prog.stop();
+    body.textContent = (err.message || 'Something went wrong. Try again.') + ` (after ${secs.toFixed(1)}s)`;
   } finally { busy = false; $('go').disabled = false; $('q').focus(); $('thread').scrollTop = $('thread').scrollHeight; }
 }
 }

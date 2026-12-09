@@ -218,6 +218,7 @@ Why tools instead of putting the catalog in the prompt:
 | `GET /api/columns` | data dictionary |
 | `POST /api/search` | exact multi-filter search with near misses |
 | `POST /api/chat` | the agent (rate-limited per IP) |
+| `POST /api/chat/stream` | same, as Server-Sent Events: live steps ("Filtering all 20 products on 5 requirements"), a countdown when the free tier rate-limits, then the answer with its time; the UI shows a running timer |
 | `GET /api/demo` | the 5 demo questions with recorded answers |
 | `POST /api/feedback` | "Was this helpful?" → `data/feedback.jsonl` |
 

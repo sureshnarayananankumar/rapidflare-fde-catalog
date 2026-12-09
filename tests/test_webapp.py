@@ -2,6 +2,7 @@
 
 Run:  PYTHONPATH=src pytest -q
 """
+import json
 from types import SimpleNamespace as NS
 
 import pytest
@@ -199,3 +200,49 @@ def test_retry_once_on_rejected_tool_call(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "LOG_DIR", tmp_path)
     r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Orin NX TOPS?"}]})
     assert r.status_code == 200 and r.json()["answer"].startswith("Orin NX 16GB")
+
+
+def _sse(text):
+    out = []
+    for block in text.strip().split("\n\n"):
+        lines = dict(l.split(": ", 1) for l in block.splitlines() if not l.startswith(":"))
+        if "event" in lines:
+            out.append((lines["event"], json.loads(lines["data"])))
+    return out
+
+
+def test_chat_stream_reports_steps(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "agent", Agent(main.catalog, FakeLLM(), model="test-model"))
+    monkeypatch.setattr(main, "LOG_DIR", tmp_path)
+    r = client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "fanless?"}]})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    ev = _sse(r.text)
+    names = [e[0] for e in ev]
+    assert names[-1] == "answer" and "step" in names
+    labels = [d["label"] for n, d in ev if n == "step"]
+    assert "Filtering all 20 products on 5 requirements" in labels
+    assert ev[-1][1]["answer"].startswith("The Vecow EAC-2100") and ev[-1][1]["seconds"] >= 0
+
+
+class RateLimited(Exception):
+    status_code = 429
+    response = NS(headers={"retry-after": "0"})
+
+
+def test_rate_limit_wait_is_reported(monkeypatch, tmp_path):
+    from webapp.backend import agent as agent_mod
+    monkeypatch.setattr(agent_mod.time, "sleep", lambda s: None)
+    fake = FakeOpenAI()
+    real, state = fake.create, {"n": 0}
+
+    def create(**kw):
+        state["n"] += 1
+        if state["n"] == 1:
+            raise RateLimited("429 Too Many Requests")
+        return real(**kw)
+    fake.create = create
+    monkeypatch.setattr(main, "agent", Agent(main.catalog, fake, model="m", kind="openai", provider="groq"))
+    monkeypatch.setattr(main, "LOG_DIR", tmp_path)
+    ev = _sse(client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}).text)
+    waits = [d for n, d in ev if n == "step" and d["type"] == "waiting"]
+    assert waits and waits[0]["seconds"] >= 1 and ev[-1][0] == "answer"
