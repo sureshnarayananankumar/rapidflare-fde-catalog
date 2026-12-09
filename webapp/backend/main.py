@@ -48,6 +48,7 @@ catalog = Catalog.load(CATALOG_DIR)
 agent = Agent(catalog, **make_agent_args())
 app = FastAPI(title="NVIDIA Marketplace Product Assistant", version="1.0")
 log = logging.getLogger("assistant")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 # ---------- simple per-IP rate limit for the paid endpoint
 _hits: dict[str, deque] = defaultdict(deque)
@@ -143,6 +144,8 @@ def chat(req: ChatRequest, request: Request):
         return result
     except Exception as e:  # upstream API errors: don't leak details to the browser
         log.exception("chat failed: %s", type(e).__name__)
+        if getattr(e, "status_code", None) == 429:
+            raise HTTPException(429, "The free AI tier is busy. Please wait 30 seconds and ask again.")
         raise HTTPException(502, "The assistant could not answer right now. Please try again.")
 
 

@@ -92,9 +92,11 @@ class LLMClient(Protocol):  # anthropic.Anthropic or openai.OpenAI (tests inject
 
 def run_tool(catalog: Catalog, name: str, args: dict[str, Any]) -> Any:
     try:
-        if name == "list_columns":
+        if name == "list_columns":  # compact: small free-tier models have tight token-per-minute limits
             g = args.get("group")
-            return [d for d in catalog.dictionary if not g or d["group"].lower() == g.lower()]
+            return [{"column": d["column"], "unit": d["unit"], "about": d["description"][:70],
+                     "stated_for": f'{d["products_with_value"]}/20'}
+                    for d in catalog.dictionary if not g or d["group"].lower() == g.lower()]
         if name == "search_products":
             return catalog.search(args.get("filters", []), args.get("type"), True, args.get("return_columns"))
         if name == "get_products":

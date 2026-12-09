@@ -145,7 +145,7 @@ async function ask(q, demoItem){
     extras(bot, res, q);
   } catch (err) {
     body.classList.remove('wait');
-    body.textContent = err.status === 429 ? 'Too many questions. Please wait a few minutes.' : err.message || 'Something went wrong. Try again.';
+    body.textContent = err.message || 'Something went wrong. Try again.';
   } finally { busy = false; $('go').disabled = false; $('q').focus(); $('thread').scrollTop = $('thread').scrollHeight; }
 }
 }

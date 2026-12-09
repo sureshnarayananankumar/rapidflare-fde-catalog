@@ -38,6 +38,8 @@ def make_agent_args() -> dict:
             from openai import OpenAI
             base = os.getenv("OPENAI_BASE_URL") if name == "openai" else base_url
             chain = [override] if override else models
-            return {"client": OpenAI(api_key=key, base_url=base), "kind": "openai", "provider": name,
+            # Fail fast on free-tier rate limits instead of the SDK's long silent backoff.
+            client = OpenAI(api_key=key, base_url=base, max_retries=2, timeout=60)
+            return {"client": client, "kind": "openai", "provider": name,
                     "model": chain[0], "fallback_models": chain[1:]}
     return {"client": None, "kind": "anthropic", "provider": None, "model": None}
