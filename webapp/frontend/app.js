@@ -72,14 +72,15 @@ renderList();
 // ---------- answer formatting (text is escaped first; never trusted as markup)
 function md(src){
   const lines = esc(src).split('\n'); let out = '', i = 0;
-  const inline = s => s.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>')
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s).,;:]|$)/g,'$1<i>$2</i>').replace(/`([^`]+)`/g,'<code>$1</code>')
     .replace(/\(([^()]*?(?:datasheet|p\.\s?\d)[^()]*)\)/g,'<span class="cite">($1)</span>');
   while (i < lines.length) {
     const l = lines[i];
-    if (/^\s*\|/.test(l)) {
-      const rows = []; while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+    const sep = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+    if (/^\s*\|/.test(l) || (l.includes('|') && sep.test(lines[i + 1] || ''))) {  // tables with or without a leading pipe
+      const rows = []; while (i < lines.length && lines[i].includes('|')) rows.push(lines[i++]);
       const cells = r => r.trim().replace(/^\||\|$/g,'').split('|').map(c => inline(c.trim()));
-      const body = rows.filter(r => !/^\s*\|[\s:|-]+\|?\s*$/.test(r));
+      const body = rows.filter(r => !sep.test(r) && !/^\s*\|[\s:|-]+\|?\s*$/.test(r));
       out += '<table><tr>' + cells(body[0]).map(c => `<th>${c}</th>`).join('') + '</tr>' + body.slice(1).map(r => '<tr>' + cells(r).map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</table>';
       continue;
     }

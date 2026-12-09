@@ -1,22 +1,66 @@
-# NVIDIA Marketplace: datasheets → product catalog → demo agent
+# NVIDIA Marketplace: datasheets → product catalog → live AI agent
 
-Rapidflare FDE take-home. A Python pipeline turns 20 NVIDIA Jetson / IGX and partner-system datasheet PDFs into
-**one Excel catalog** in a single run, with **no LLM inside the pipeline**. Every value records the datasheet and
-page it came from. The catalog then powers a Claude-based demo agent for the sales call.
+**Rapidflare Forward Deployed Engineer take-home.** 20 manufacturer datasheets (NVIDIA Jetson / IGX modules and
+partner edge AI systems) become one source-traced Excel catalog, which powers a live, tool-using product assistant
+built for a pre-sales demo.
 
-| What | Where |
+[![Live demo](https://img.shields.io/badge/Live%20demo-open%20the%20app-0b5cad?style=for-the-badge)](https://nvidia-marketplace-assistant.onrender.com)
+[![Tests](https://img.shields.io/badge/tests-48%20passing-216e4e?style=for-the-badge)](tests)
+[![Values verified](https://img.shields.io/badge/values%20verified-508%2F508-216e4e?style=for-the-badge)](#what-i-noticed-reviewing-my-own-catalog)
+[![No LLM in pipeline](https://img.shields.io/badge/pipeline-no%20LLM-1d2b3a?style=for-the-badge)](src/catalog_pipeline)
+
+| | |
 |---|---|
-| Excel catalog (pipeline output) | [`catalog/nvidia_marketplace_catalog.xlsx`](catalog/nvidia_marketplace_catalog.xlsx) |
-| Same data as CSV / JSON (diff-friendly, agent input) | [`catalog/catalog.csv`](catalog/catalog.csv), [`catalog/catalog.json`](catalog/catalog.json) |
-| Pipeline code | [`src/catalog_pipeline/`](src/catalog_pipeline) |
-| Tests (parsing + hand-checked golden values) | [`tests/test_pipeline.py`](tests/test_pipeline.py) |
-| Demo agent: system prompt, demo queries, recorded answers | [`agent/`](agent) |
-| **Full-stack web app**: FastAPI backend + tool-using Claude agent + web UI | [`webapp/`](webapp) |
+| **Live demo** | **https://nvidia-marketplace-assistant.onrender.com** (free hosting: the first visit after 15 idle minutes takes ~50 s to wake) |
+| Excel catalog | [`catalog/nvidia_marketplace_catalog.xlsx`](catalog/nvidia_marketplace_catalog.xlsx): 20 products × 91 columns, every value with datasheet + page |
+| Demo queries + answers | [`agent/demo_transcripts.md`](agent/demo_transcripts.md): look up, compare, filter, recommend, out of scope |
+| Demo Pack (for the sales rep) | [`DEMO_PACK.md`](DEMO_PACK.md): use cases, 5 queries with answers, questions and assumptions, call plan |
+| Pipeline code | [`src/catalog_pipeline/`](src/catalog_pipeline) · Web app: [`webapp/`](webapp) |
 
-**Result:** 20 PDFs → 466 spec rows → 20 products × 91 columns, 508 sourced values (501 from spec tables,
-7 from summary paragraphs) plus 40 derived by rules,
-39/39 tests passing (pipeline + web app), and **508/508 values found on the stated page** by an independent extractor (poppler
-`pdftotext`), a second check on top of pdfplumber.
+![The live assistant answering a filter question, with close alternatives, sources and the product's sourced specs](docs/screenshots/answer.png)
+
+<sub>Real answer from the deployed app (free Groq model), captured 9 Dec 2026, shown in the app's own UI at full width.
+Every number carries its datasheet page. The orange box is computed in code, not by the model.</sub>
+
+### What to try in 2 minutes
+
+1. Open the [live demo](https://nvidia-marketplace-assistant.onrender.com) and click suggested question **3 (Filter)**.
+   Watch the timer and the steps. The answer names the one product that fits, and the **close alternatives** box shows
+   the end-of-life box a keyword search would have recommended.
+2. Click **Systems** in the product list, then any product: every spec shows its datasheet page.
+3. Ask your own question, e.g. *"Which modules have at least 64 GB and stay under 75 W?"*
+4. Open the [Excel catalog](catalog/nvidia_marketplace_catalog.xlsx) and hover a cell: file, page and the original text.
+
+## Screens
+
+| Live progress with a timer | The Excel catalog the pipeline produces |
+|---|---|
+| ![Timer, steps and free-tier countdown while the agent works](docs/screenshots/progress.png) | ![Catalog sheet: one row per product, typed columns, units in the header](docs/screenshots/excel_catalog.png) |
+| <sub>Real browser capture: running timer, each lookup ticked off, and a countdown when the free AI tier rate-limits.</sub> | <sub>Key columns of the `Catalog` sheet. Grey = derived by a rule, yellow = from summary text; every cell has a source comment.</sub> |
+
+![Start screen: suggested questions for each demo query type and the product list](docs/screenshots/home.png)
+
+## Every requirement in the brief, and where it is met
+
+| Brief asks for | Where |
+|---|---|
+| Understand the datasheets; explain which information matters and why | [Why these fields](#why-these-fields-what-matters-for-the-agent) |
+| Python ingestion pipeline: PDFs in, **one Excel catalog in a single run** | [`src/catalog_pipeline/`](src/catalog_pipeline), [How to run](#how-to-run) |
+| **No LLM** between PDFs and Excel | pdfplumber + rules only; see the [workflow diagram](#end-to-end-workflow) |
+| Record the source of every value (datasheet + page) | `Specs_Long` sheet and a comment on every cell; 508/508 values re-found on their page by a second PDF reader |
+| Catalog format designed, and why | [Catalog format, and why](#catalog-format-and-why) |
+| README: how to run · end-to-end diagram | [How to run](#how-to-run) · [End-to-end workflow](#end-to-end-workflow) |
+| README: where extraction fell short · other layouts · where an LLM would help | [Fell short](#where-extraction-fell-short) · [Other layouts](#what-would-break-with-a-different-layout) · [LLM](#where-an-llm-would-have-helped-outside-this-pipelines-rule) |
+| README: what I noticed reviewing the catalog, what I'd change | [What I noticed](#what-i-noticed-reviewing-my-own-catalog) |
+| Agent on any platform, prompted to behave like Rapidflare's agent | [Live app](https://nvidia-marketplace-assistant.onrender.com) (FastAPI + tool-using agent; Claude, Groq or Gemini by one setting), [prompt](webapp/backend/system_prompt.md) |
+| 5 demo queries of different types, answers recorded | [`agent/demo_transcripts.md`](agent/demo_transcripts.md) |
+| Demo Pack: catalog link, use cases, 5 queries with answers, questions + assumptions | [`DEMO_PACK.md`](DEMO_PACK.md) |
+| What to automate for many companies | [Automating this for many companies](#automating-this-for-many-companies) |
+| Excel catalog in the repo, PDFs not | [`catalog/`](catalog), [`.gitignore`](.gitignore) |
+
+**Numbers:** 20 PDFs → 466 spec rows → 20 products × 91 columns · 508 sourced values (501 from spec tables, 7 from
+summary text) + 40 derived · 35 data-quality flags, including one real conflict between two vendors' datasheets ·
+48 tests · pipeline runs in about 2 seconds.
 
 ---
 
@@ -27,7 +71,7 @@ python -m venv .venv && source .venv/bin/activate      # Python 3.10+
 pip install -r requirements.txt
 # put the 20 PDFs from fde-datasheets.zip into ./datasheets  (not committed)
 PYTHONPATH=src python -m catalog_pipeline --input datasheets --output catalog/nvidia_marketplace_catalog.xlsx
-pytest -q                                                  # 39 tests (pipeline + web app)
+pytest -q                                                  # 48 tests (pipeline + web app)
 
 # the web app (uses the catalog the pipeline just wrote)
 cp .env.example .env            # optional: add ONE AI key for live answers (Groq is free)
@@ -176,15 +220,30 @@ What I'd change in the structure:
 
 ## The demo agent
 
-- **Live page:** [NVIDIA Marketplace Product Assistant](https://claude.ai/artifact/UxNntfxTf1evS8niLYm7mG). Claude answers
-  from `agent/agent_catalog.json`, which is built from the pipeline output. A product list with sourced specs sits beside the chat.
-- **Rules it follows** ([`agent/system_prompt.md`](agent/system_prompt.md)): answer first; cite a page for every
-  number; empty = "not stated"; prefer Active parts and warn on EOL; name the TOPS basis; treat module TTP/junction
-  limits as not ambient ranges; surface `QA_Flags` conflicts; never guess price or lead time, and hand off to sales.
-- **5 demo queries** (look up, compare, filter, recommend, out of scope) with the agent's recorded answers:
-  [`agent/demo_transcripts.md`](agent/demo_transcripts.md). Every figure was checked against the catalog.
-- **Every Q&A is logged** on the page, so answers can be reviewed. That log is how I caught the agent calling a part
-  "lower-cost" with no price data. I fixed the prompt and re-ran the query.
+**Live: https://nvidia-marketplace-assistant.onrender.com**
+
+- **How it answers:** a tool-using agent over the catalog (details in [Full-stack web app](#full-stack-web-app)).
+  Filtering runs in code, every value comes back with its datasheet page, and close alternatives are computed
+  exactly, not by the model.
+- **Rules it follows** ([`webapp/backend/system_prompt.md`](webapp/backend/system_prompt.md)): answer first; cite a
+  page for every number; "not stated" means not stated; prefer Active parts and warn on EOL; name the TOPS basis;
+  treat module TTP/junction limits as not ambient ranges; mention datasheet conflicts; never guess price or lead time,
+  and hand off to sales.
+- **5 demo queries** (look up, compare, filter, recommend, out of scope) with recorded answers:
+  [`agent/demo_transcripts.md`](agent/demo_transcripts.md). Every figure was checked against the catalog. They are
+  also one-click buttons in the app.
+- **Every question, answer and "Was this helpful?" click is logged** (`data/*.jsonl`), so answers can be reviewed.
+  Reviewing them is how I caught the problems listed below and fixed each one.
+
+### What reviewing live answers taught me
+
+| What I saw | Fix |
+|---|---|
+| Claude called the AGX Orin Industrial "lower-cost", with no price data anywhere | Prompt rule: no cost comparisons without prices |
+| The free open model labelled TOPS "INT8 dense" and modules "active" when no datasheet says so | Tools now return an explicit **"NOT STATED"** for lifecycle, TOPS basis, memory type and price |
+| It filtered "5G" as `cellular = true` | The prompt lists each column's real values (`cellular: 4G/LTE \| 5G`); a yes/no test on a text field means "has a value" |
+| It sometimes left out near misses (the EOL Seeed box) | Close alternatives are computed in code and always shown in their own box |
+| Groq's free tier rate-limited longer questions | Tool results are 2-3x smaller; waits are shown as a live countdown instead of a frozen screen |
 
 ## Full-stack web app
 
@@ -270,5 +329,7 @@ agent/           system prompt, demo queries + recorded answers, hosted-demo pag
 webapp/backend/  FastAPI app, catalog access + exact search, tool-using agent loop, agent prompt
 webapp/frontend/ web UI (HTML/CSS/JS, no build step)
 Dockerfile, render.yaml, .env.example   deployment
+DEMO_PACK.md     the Demo Pack for the sales rep
+docs/screenshots real screenshots used in this README
 datasheets/      put the PDFs here (not committed)
 ```

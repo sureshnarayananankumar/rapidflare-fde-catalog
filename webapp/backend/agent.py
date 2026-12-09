@@ -136,7 +136,8 @@ def run_tool(catalog: Catalog, name: str, args: dict[str, Any]) -> Any:
 
 
 # column -> only add the "not stated" marker when this other column is present (None = always)
-ALWAYS_EXPLICIT = {"lifecycle_status": None, "ai_tops_basis": "ai_tops", "price_usd": None}
+ALWAYS_EXPLICIT = {"lifecycle_status": None, "ai_tops_basis": "ai_tops", "price_usd": None,
+                   "memory_type": "memory_gb"}
 
 
 def _compact(result: Any) -> Any:
