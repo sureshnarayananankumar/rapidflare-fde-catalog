@@ -15,7 +15,7 @@ page it came from. The catalog then powers a Claude-based demo agent for the sal
 
 **Result:** 20 PDFs → 466 spec rows → 20 products × 91 columns, 508 sourced values (501 from spec tables,
 7 from summary paragraphs) plus 40 derived by rules,
-37/37 tests passing (pipeline + web app), and **508/508 values found on the stated page** by an independent extractor (poppler
+39/39 tests passing (pipeline + web app), and **508/508 values found on the stated page** by an independent extractor (poppler
 `pdftotext`), a second check on top of pdfplumber.
 
 ---
@@ -27,10 +27,10 @@ python -m venv .venv && source .venv/bin/activate      # Python 3.10+
 pip install -r requirements.txt
 # put the 20 PDFs from fde-datasheets.zip into ./datasheets  (not committed)
 PYTHONPATH=src python -m catalog_pipeline --input datasheets --output catalog/nvidia_marketplace_catalog.xlsx
-pytest -q                                                  # 37 tests (pipeline + web app)
+pytest -q                                                  # 39 tests (pipeline + web app)
 
 # the web app (uses the catalog the pipeline just wrote)
-cp .env.example .env            # optional: add ANTHROPIC_API_KEY for live answers
+cp .env.example .env            # optional: add ONE AI key for live answers (Groq is free)
 uvicorn webapp.backend.main:app --reload       # open http://localhost:8000
 ```
 
@@ -196,7 +196,7 @@ flowchart LR
     U[Browser UI<br/>webapp/frontend] -->|/api/chat| B[FastAPI<br/>webapp/backend/main.py]
     U -->|/api/products, /api/search| B
     B --> A[Agent loop<br/>agent.py]
-    A <-->|tool use| C[Claude API]
+    A <-->|tool use| C["LLM API<br/>Claude · Groq · Gemini"]
     A --> T["Tools: list_columns · search_products<br/>get_products · list_products"]
     T --> K[(catalog/*.json<br/>pipeline output)]
     B --> L[(data/*.jsonl<br/>questions + feedback)]
@@ -212,7 +212,7 @@ Why tools instead of putting the catalog in the prompt:
 
 | Endpoint | What it does |
 |---|---|
-| `GET /api/health` | status, product count, whether the AI key is configured |
+| `GET /api/health` | status, product count, which AI provider and model are live |
 | `GET /api/products?type=module\|kit\|system&q=` | product list with summary specs |
 | `GET /api/products/{id}` | all specs with unit, page and origin, plus QA flags |
 | `GET /api/columns` | data dictionary |
@@ -221,15 +221,25 @@ Why tools instead of putting the catalog in the prompt:
 | `GET /api/demo` | the 5 demo questions with recorded answers |
 | `POST /api/feedback` | "Was this helpful?" → `data/feedback.jsonl` |
 
-**Without an API key** the app still runs: the 5 suggested questions show the answers recorded from the live
-agent, clearly labelled. **With `ANTHROPIC_API_KEY`** every question is answered live.
+**Pick any LLM with one environment variable** (`webapp/backend/providers.py`). The agent loop and tools are the
+same; only the client changes.
+
+| Set this | Provider | Cost |
+|---|---|---|
+| `GROQ_API_KEY` | Groq (default `llama-3.3-70b-versatile`) | free tier, no credit card: [console.groq.com/keys](https://console.groq.com/keys) |
+| `GEMINI_API_KEY` | Google Gemini (default `gemini-3.8-flash`) | free tier: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| `ANTHROPIC_API_KEY` | Claude (default `claude-sonnet-5-5`) | paid |
+| `OPENAI_API_KEY` + `LLM_MODEL` (+ `OPENAI_BASE_URL`) | OpenAI or any compatible API | varies |
+
+`LLM_MODEL` overrides the default model. **Without any key** the app still runs: the 5 suggested questions show
+the answers recorded from the live agent, clearly labelled.
 
 **Deploy (free):** on [Render](https://render.com) choose *New → Blueprint*, pick this repo (`render.yaml`
-builds the `Dockerfile`), then paste your `ANTHROPIC_API_KEY` in the dashboard. The key never goes in the repo.
-Any Docker host works the same way: `docker build -t assistant . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY=... assistant`.
+builds the `Dockerfile`), and paste one key (e.g. a free Groq key) in the dashboard. Keys never go in the repo.
+Any Docker host works the same way: `docker build -t assistant . && docker run -p 8000:8000 -e GROQ_API_KEY=... assistant`.
 
-Tested: `tests/test_webapp.py` covers every endpoint and the full agent loop with a scripted fake LLM (tool call →
-tool result → answer), including that the filter demo query returns exactly the Vecow EAC-2100 with the Seeed (EOL)
+Tested: `tests/test_webapp.py` covers every endpoint, provider selection, and the full agent loop for both the
+Claude and the OpenAI-compatible (Groq/Gemini) shapes with scripted fake LLMs (tool call → tool result → answer), including that the filter demo query returns exactly the Vecow EAC-2100 with the Seeed (EOL)
 and Aetina (cooling not stated) as near misses. The same system rules were validated live in the hosted demo page.
 
 ## Automating this for many companies

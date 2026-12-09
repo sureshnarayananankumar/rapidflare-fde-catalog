@@ -1,4 +1,6 @@
 # One-click deploy on Render: New > Blueprint > pick this repo.
+# Fill in ONE key in the dashboard. Groq is free (no credit card): https://console.groq.com/keys
+# Leave the others empty. With no key at all, the app shows recorded demo answers.
 services:
   - type: web
     name: nvidia-marketplace-assistant
@@ -6,9 +8,11 @@ services:
     plan: free
     healthCheckPath: /api/health
     envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: ANTHROPIC_API_KEY
-        sync: false          # you paste your key in the Render dashboard; it is never in the repo
-      - key: ANTHROPIC_MODEL
-        value: claude-sonnet-5-5
+        sync: false
       - key: RATE_LIMIT_PER_10_MIN
         value: "30"

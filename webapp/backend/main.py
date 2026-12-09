@@ -1,8 +1,9 @@
 """FastAPI app: catalog API + chat agent + the web UI.
 
 Run:  uvicorn webapp.backend.main:app --reload      (from the repo root)
-Env:  ANTHROPIC_API_KEY   enables /api/chat (without it the UI shows recorded demo answers)
-      ANTHROPIC_MODEL     default claude-sonnet-5-5
+Env:  one LLM key enables /api/chat (without one the UI shows recorded demo answers):
+        GROQ_API_KEY (free) | GEMINI_API_KEY (free tier) | ANTHROPIC_API_KEY | OPENAI_API_KEY
+        see providers.py; LLM_MODEL overrides the default model
       CATALOG_DIR         default ./catalog (the pipeline's output)
       RATE_LIMIT_PER_10_MIN  chat requests per IP, default 30
       LOG_DIR             where questions, answers and feedback are appended (JSONL), default ./data
@@ -24,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from .agent import Agent
 from .catalog import Catalog, FilterError
+from .providers import make_agent_args
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG_DIR = Path(os.getenv("CATALOG_DIR", ROOT / "catalog"))
@@ -42,15 +44,8 @@ def _append(name: str, record: dict) -> None:
         log.warning("could not write %s", name)
 
 
-def _make_client():
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        return None
-    import anthropic
-    return anthropic.Anthropic()
-
-
 catalog = Catalog.load(CATALOG_DIR)
-agent = Agent(catalog, _make_client())
+agent = Agent(catalog, **make_agent_args())
 app = FastAPI(title="NVIDIA Marketplace Product Assistant", version="1.0")
 log = logging.getLogger("assistant")
 
@@ -99,7 +94,7 @@ class Feedback(BaseModel):
 @app.get("/api/health")
 def health():
     return {"status": "ok", "products": len(catalog.products), "llm_configured": agent.ready(),
-            "model": agent.model if agent.ready() else None}
+            "provider": agent.provider if agent.ready() else None, "model": agent.model if agent.ready() else None}
 
 
 @app.get("/api/products")
@@ -139,7 +134,7 @@ def chat(req: ChatRequest, request: Request):
     if req.messages[-1].role != "user":
         raise HTTPException(422, "The last message must be from the user")
     if not agent.ready():
-        raise HTTPException(503, "The live assistant is not configured on this server (no ANTHROPIC_API_KEY).")
+        raise HTTPException(503, "The live assistant is not configured on this server (no AI API key).")
     _rate_limit(request.client.host if request.client else "unknown")
     try:
         result = agent.answer([m.model_dump() for m in req.messages])

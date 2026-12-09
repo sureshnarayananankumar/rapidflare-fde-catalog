@@ -109,3 +109,42 @@ def test_feedback(monkeypatch, tmp_path):
 def test_ui_served():
     assert "Product Assistant" in client.get("/").text
     assert client.get("/static/app.js").status_code == 200
+
+
+class FakeOpenAI:
+    """OpenAI-compatible fake (Groq/Gemini shape): one tool call, then a text answer."""
+    def __init__(self):
+        self.calls = []
+        self.chat = NS(completions=self)
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        if len(self.calls) == 1:
+            call = NS(id="c1", function=NS(name="get_products", arguments='{"ids": ["NVIDIA_Jetson_Orin_NX_16GB"]}'))
+            return NS(choices=[NS(message=NS(content=None, tool_calls=[call]))])
+        return NS(choices=[NS(message=NS(content="Orin NX 16GB: 157 TOPS in Super mode (p.1).", tool_calls=None))])
+
+
+def test_chat_openai_compatible_loop(monkeypatch, tmp_path):
+    fake = FakeOpenAI()
+    monkeypatch.setattr(main, "agent", Agent(main.catalog, fake, model="llama-test", kind="openai", provider="groq"))
+    monkeypatch.setattr(main, "LOG_DIR", tmp_path)
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Orin NX TOPS?"}]}).json()
+    assert r["answer"].startswith("Orin NX 16GB") and r["tool_calls"][0]["tool"] == "get_products"
+    assert {"datasheet": "NVIDIA_Jetson_Orin_NX_16GB_datasheet.pdf", "page": 1} in r["sources"]
+    sent = fake.calls[1]["messages"]
+    assert sent[0]["role"] == "system" and sent[-1]["role"] == "tool" and "157" in sent[-1]["content"]
+    assert fake.calls[0]["tools"][0]["type"] == "function"
+
+
+def test_provider_selection(monkeypatch):
+    from webapp.backend import providers
+    for k in ("ANTHROPIC_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "LLM_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+    assert providers.make_agent_args()["client"] is None
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    a = providers.make_agent_args()
+    assert (a["provider"], a["kind"], a["model"]) == ("groq", "openai", "llama-3.3-70b-versatile")
+    assert "groq.com" in str(a["client"].base_url)
+    monkeypatch.setenv("LLM_MODEL", "openai/gpt-oss-120b")
+    assert providers.make_agent_args()["model"] == "openai/gpt-oss-120b"

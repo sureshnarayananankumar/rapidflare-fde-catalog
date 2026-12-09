@@ -18,6 +18,7 @@ const history = [];
 api('/api/health').then(h => {
   live = h.llm_configured;
   $('status').textContent = live ? 'Live' : 'Recorded answers';
+  if (live && h.provider) $('status').title = `Answers by ${h.provider} (${h.model})`;
   $('status').className = 'status' + (live ? ' live' : '');
   if (!live) $('note').textContent = 'This server has no AI key configured, so the suggested questions show answers recorded from the live assistant on 9 Dec 2026.';
 }).catch(() => { $('status').textContent = 'Offline'; });
@@ -136,7 +137,7 @@ async function ask(q, demoItem){
       } catch (err) { history.pop(); throw err; }
     } else if (demoItem) {
       res = {answer: demoItem.recorded_answer, sources: [], tool_calls: []};
-      body.insertAdjacentHTML('beforebegin', '<div class="rec">Recorded answer from the live assistant (9 Dec 2026). Add an API key on the server for live answers.</div>');
+      body.insertAdjacentHTML('beforebegin', '<div class="rec">Recorded answer from the live assistant (9 Dec 2026). Add an AI key on the server for live answers.</div>');
     } else {
       throw Object.assign(new Error('The live assistant is not configured on this server. Try one of the suggested questions to see recorded answers.'), {status: 503});
     }

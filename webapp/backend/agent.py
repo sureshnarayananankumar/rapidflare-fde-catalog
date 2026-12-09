@@ -6,6 +6,10 @@ The model never sees the whole catalog. It asks for what it needs:
   get_products   -> full sourced specs for named products (+ QA flags)
   list_products  -> browse by type / text
 Every value a tool returns carries its datasheet and page, so the answer can cite them.
+
+Two kinds of LLM backends, picked by which key is set (see providers.py):
+  anthropic  - Claude, native tool use
+  openai     - any OpenAI-compatible API: Groq (free tier), Google Gemini (free tier), OpenAI, ...
 """
 from __future__ import annotations
 
@@ -61,8 +65,12 @@ TOOLS = [
 ]
 
 
-class LLMClient(Protocol):  # the slice of anthropic.Anthropic we use (lets tests inject a fake)
-    messages: Any
+OPENAI_TOOLS = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
+                                                "parameters": t["input_schema"]}} for t in TOOLS]
+
+
+class LLMClient(Protocol):  # anthropic.Anthropic or openai.OpenAI (tests inject fakes)
+    ...
 
 
 def run_tool(catalog: Catalog, name: str, args: dict[str, Any]) -> Any:
@@ -102,9 +110,12 @@ def _sources(result: Any, acc: set[tuple[str, int]]) -> None:
 
 
 class Agent:
-    def __init__(self, catalog: Catalog, client: LLMClient | None = None, model: str | None = None):
+    def __init__(self, catalog: Catalog, client: LLMClient | None = None, model: str | None = None,
+                 kind: str = "anthropic", provider: str | None = None):
         self.catalog = catalog
         self.client = client
+        self.kind = kind                      # "anthropic" | "openai"
+        self.provider = provider or kind      # display name, e.g. "groq"
         self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
         self.system = PROMPT_FILE.read_text()
 
@@ -113,7 +124,9 @@ class Agent:
 
     def answer(self, history: list[dict[str, str]]) -> dict[str, Any]:
         if not self.client:
-            raise RuntimeError("No ANTHROPIC_API_KEY configured")
+            raise RuntimeError("No LLM API key configured")
+        if self.kind == "openai":
+            return self._answer_openai(history)
         messages: list[dict[str, Any]] = [{"role": m["role"], "content": m["content"]} for m in history]
         trace, sources = [], set()
         for _ in range(MAX_TOOL_ROUNDS + 1):
@@ -134,5 +147,34 @@ class Agent:
                 results.append({"type": "tool_result", "tool_use_id": block.id,
                                 "content": json.dumps(result, ensure_ascii=False)})
             messages.append({"role": "user", "content": results})
+        return {"answer": "I couldn't finish that lookup. Please rephrase or narrow the question.",
+                "tool_calls": trace, "sources": []}
+
+    def _answer_openai(self, history: list[dict[str, str]]) -> dict[str, Any]:
+        """Same loop for OpenAI-compatible APIs (Groq, Gemini, OpenAI...)."""
+        messages: list[dict[str, Any]] = [{"role": "system", "content": self.system}]
+        messages += [{"role": m["role"], "content": m["content"]} for m in history]
+        trace, sources = [], set()
+        for _ in range(MAX_TOOL_ROUNDS + 1):
+            resp = self.client.chat.completions.create(model=self.model, messages=messages, tools=OPENAI_TOOLS,
+                                                       tool_choice="auto", temperature=0.2, max_tokens=1600)
+            msg = resp.choices[0].message
+            calls = msg.tool_calls or []
+            if not calls:
+                return {"answer": (msg.content or "").strip(), "tool_calls": trace,
+                        "sources": [{"datasheet": d, "page": p} for d, p in sorted(sources)]}
+            messages.append({"role": "assistant", "content": msg.content or "",
+                             "tool_calls": [{"id": c.id, "type": "function",
+                                             "function": {"name": c.function.name,
+                                                          "arguments": c.function.arguments}} for c in calls]})
+            for c in calls:
+                try:
+                    args = json.loads(c.function.arguments or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+                result = run_tool(self.catalog, c.function.name, args)
+                _sources(result, sources)
+                trace.append({"tool": c.function.name, "input": args})
+                messages.append({"role": "tool", "tool_call_id": c.id, "content": json.dumps(result, ensure_ascii=False)})
         return {"answer": "I couldn't finish that lookup. Please rephrase or narrow the question.",
                 "tool_calls": trace, "sources": []}
