@@ -246,3 +246,20 @@ def test_rate_limit_wait_is_reported(monkeypatch, tmp_path):
     ev = _sse(client.post("/api/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}).text)
     waits = [d for n, d in ev if n == "step" and d["type"] == "waiting"]
     assert waits and waits[0]["seconds"] >= 1 and ev[-1][0] == "answer"
+
+
+def test_model_sees_not_stated_for_inventable_facts():
+    from webapp.backend.agent import _compact, run_tool
+    nx, orin = _compact(run_tool(main.catalog, "get_products",
+                                 {"ids": ["NVIDIA_Jetson_Orin_NX_16GB", "NVIDIA_Jetson_AGX_Orin_64GB"]}))
+    assert nx["lifecycle_status"].startswith("NOT STATED") and nx["ai_tops_basis"].startswith("NOT STATED")
+    assert orin["ai_tops_basis"] == "INT8 TOPS (sparse) (p.1)"     # stated in the summary -> kept as is
+
+
+def test_not_stated_marker_respects_column_subsets():
+    from webapp.backend.agent import _compact, run_tool
+    (tx2,) = _compact(run_tool(main.catalog, "get_products", {"ids": ["NVIDIA_Jetson_TX2"], "columns": ["memory_gb"]}))
+    assert tx2["lifecycle_status"] == "EOL (p.1)"                    # stated: never marked "not stated"
+    r = _compact(run_tool(main.catalog, "search_products",
+                          {"filters": [{"column": "gmsl_camera_inputs", "op": "gte", "value": 4}]}))
+    assert r["matches"][0]["lifecycle_status"] == "Active (p.1)"

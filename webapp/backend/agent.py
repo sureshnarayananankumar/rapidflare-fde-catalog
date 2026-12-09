@@ -113,13 +113,17 @@ def run_tool(catalog: Catalog, name: str, args: dict[str, Any]) -> Any:
             return [{"column": d["column"], "unit": d["unit"], "about": d["description"][:70],
                      "stated_for": f'{d["products_with_value"]}/20'}
                     for d in catalog.dictionary if not g or d["group"].lower() == g.lower()]
-        if name == "search_products":
-            return catalog.search(args.get("filters", []), args.get("type"), True, args.get("return_columns"))
+        if name == "search_products":  # always fetch the columns that get a "not stated" marker
+            extra = list(args.get("return_columns") or []) + list(ALWAYS_EXPLICIT) + ["ai_tops"]
+            return catalog.search(args.get("filters", []), args.get("type"), True, extra)
         if name == "get_products":
+            cols = args.get("columns")
+            if cols:
+                cols = list(cols) + [c for c in ALWAYS_EXPLICIT if c not in cols] + ["ai_tops"]
             out = []
             for pid in args.get("ids", []):
                 try:
-                    out.append(catalog.detail(pid, args.get("columns")))
+                    out.append(catalog.detail(pid, cols))
                 except KeyError:
                     out.append({"id": pid, "error": "unknown product id; call list_products"})
             return out
@@ -129,6 +133,10 @@ def run_tool(catalog: Catalog, name: str, args: dict[str, Any]) -> Any:
         return {"error": f"unknown tool {name}"}
     except FilterError as e:
         return {"error": str(e)}
+
+
+# column -> only add the "not stated" marker when this other column is present (None = always)
+ALWAYS_EXPLICIT = {"lifecycle_status": None, "ai_tops_basis": "ai_tops", "price_usd": None}
 
 
 def _compact(result: Any) -> Any:
@@ -141,6 +149,11 @@ def _compact(result: Any) -> Any:
                 unit = f' {sp["unit"]}' if sp.get("unit") else ""
                 where = f'p.{sp["page"]}' if sp.get("page") else "derived"
                 out[col] = f'{sp["value"]}{unit} ({where})'
+            # Say "not stated" out loud for the facts models like to invent.
+            specs = result["specs"]
+            for col, when in ALWAYS_EXPLICIT.items():
+                if col not in specs and (when is None or when in specs):
+                    out[col] = "NOT STATED on the datasheet - do not guess"
             if result.get("qa_flags"):  # plain-language name: models repeat key names to users
                 out["datasheet_caveats"] = [f["detail"] for f in result["qa_flags"]]
             if result.get("failed_filter"):
