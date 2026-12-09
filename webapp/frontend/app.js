@@ -97,7 +97,15 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) 
 
 function add(cls, build){ const d = document.createElement('div'); d.className = cls; build(d); $('log').appendChild(d); $('thread').scrollTop = $('thread').scrollHeight; return d; }
 
+const NICE = {lifecycle_status:'Lifecycle', cooling:'Cooling', op_temp_min_c:'Min. operating temp.', op_temp_max_c:'Max. operating temp.', has_can:'CAN bus', cellular:'Cellular', memory_gb:'Memory', ai_tops:'AI performance', ai_tops_peak:'AI performance', power_w_max:'Max power', gmsl_camera_inputs:'GMSL cameras', mipi_camera_inputs:'MIPI cameras', poe_ports:'PoE ports', ethernet_ports:'Ethernet ports'};
 function extras(bot, res, q){
+  if (res.close_alternatives && res.close_alternatives.length) {
+    const rows = res.close_alternatives.map(a => {
+      const v = a.actual === true ? 'Yes' : a.actual === false ? 'No' : a.actual;
+      return `<li><b>${esc(a.name)}</b>: meets everything except ${esc(NICE[a.requirement] || a.requirement)} (${esc(v)}${a.page ? ', p.' + esc(a.page) : ''})</li>`;
+    }).join('');
+    bot.insertAdjacentHTML('beforeend', `<div class="alts"><div class="alts-h">Close alternatives (fail exactly one requirement, checked in code)</div><ul>${rows}</ul></div>`);
+  }
   if (res.sources && res.sources.length) {
     const byFile = {};
     res.sources.forEach(s => { (byFile[s.datasheet] = byFile[s.datasheet] || new Set()).add(s.page); });

@@ -95,6 +95,9 @@ def test_chat_agent_loop(monkeypatch, tmp_path):
     assert body["answer"].startswith("The Vecow EAC-2100")
     assert body["tool_calls"][0]["tool"] == "search_products"
     assert {"datasheet": "Vecow_EAC_2100_datasheet.pdf", "page": 1} in body["sources"]
+    alts = {a["id"]: (a["requirement"], a["actual"]) for a in body["close_alternatives"]}
+    assert alts == {"Seeed_Studio_reComputer_Industrial_J2012": ("lifecycle_status", "EOL"),
+                    "Aetina_AIB_MN33_S1": ("cooling", "not stated")}
     # the tool result sent back to the model contains the exact match
     tool_msg = fake.calls[1]["messages"][-1]["content"][0]
     assert tool_msg["type"] == "tool_result" and "Vecow_EAC_2100" in tool_msg["content"]

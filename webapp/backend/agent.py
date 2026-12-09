@@ -205,6 +205,20 @@ def _retry_after(e: Exception) -> int:
     return int(max(1, min(v + 1, MAX_RATE_LIMIT_SECONDS)))
 
 
+def _near_misses(name: str, result: Any, acc: dict[str, dict[str, Any]]) -> None:
+    """From a search result, keep each close alternative and the one requirement it fails (exact, from code)."""
+    if name != "search_products" or not isinstance(result, dict):
+        return
+    for n in result.get("near_misses", []):
+        ff = n["failed_filter"]
+        name_ = n["specs"].get("product_name", {}).get("value", n["id"])
+        actual = ff.get("actual")
+        acc.setdefault(n["id"], {
+            "id": n["id"], "name": name_, "requirement": ff["column"],
+            "wanted": f'{ff["op"]} {ff.get("value")}', "actual": "not stated" if actual is None else actual,
+            "page": n["specs"].get(ff["column"], {}).get("page")})
+
+
 def _sources(result: Any, acc: set[tuple[str, int]]) -> None:
     """Collect (datasheet, page) pairs from a tool result for the UI's source list."""
     if isinstance(result, dict):
@@ -240,14 +254,14 @@ class Agent:
         if self.kind == "openai":
             return self._answer_openai(history, on_step)
         messages: list[dict[str, Any]] = [{"role": m["role"], "content": m["content"]} for m in history]
-        trace, sources = [], set()
+        trace, sources, near = [], set(), {}
         for rnd in range(MAX_TOOL_ROUNDS + 1):
             on_step({"type": "thinking", "label": "Writing the answer" if rnd else "Reading your question"})
             resp = self.client.messages.create(model=self.model, max_tokens=1600, system=self.system,
                                                tools=TOOLS, messages=messages)
             if resp.stop_reason != "tool_use":
                 text = "".join(b.text for b in resp.content if b.type == "text").strip()
-                return {"answer": text, "tool_calls": trace,
+                return {"answer": text, "tool_calls": trace, "close_alternatives": list(near.values()),
                         "sources": [{"datasheet": d, "page": p} for d, p in sorted(sources)]}
             messages.append({"role": "assistant", "content": resp.content})
             results = []
@@ -257,6 +271,7 @@ class Agent:
                 on_step(_tool_step(block.name, block.input))
                 result = run_tool(self.catalog, block.name, block.input)
                 _sources(result, sources)
+                _near_misses(block.name, result, near)
                 trace.append({"tool": block.name, "input": block.input})
                 results.append({"type": "tool_result", "tool_use_id": block.id,
                                 "content": json.dumps(_compact(result), ensure_ascii=False)})
@@ -268,14 +283,14 @@ class Agent:
         """Same loop for OpenAI-compatible APIs (Groq, Gemini, OpenAI...)."""
         messages: list[dict[str, Any]] = [{"role": "system", "content": self.system}]
         messages += [{"role": m["role"], "content": m["content"]} for m in history]
-        trace, sources = [], set()
+        trace, sources, near = [], set(), {}
         for rnd in range(MAX_TOOL_ROUNDS + 1):
             on_step({"type": "thinking", "label": "Writing the answer" if rnd else "Reading your question"})
             resp = self._create_with_fallback(messages, on_step)
             msg = resp.choices[0].message
             calls = msg.tool_calls or []
             if not calls:
-                return {"answer": (msg.content or "").strip(), "tool_calls": trace,
+                return {"answer": (msg.content or "").strip(), "tool_calls": trace, "close_alternatives": list(near.values()),
                         "sources": [{"datasheet": d, "page": p} for d, p in sorted(sources)]}
             messages.append({"role": "assistant", "content": msg.content or "",
                              "tool_calls": [{"id": c.id, "type": "function",
@@ -289,6 +304,7 @@ class Agent:
                 on_step(_tool_step(c.function.name, args))
                 result = run_tool(self.catalog, c.function.name, args)
                 _sources(result, sources)
+                _near_misses(c.function.name, result, near)
                 trace.append({"tool": c.function.name, "input": args})
                 messages.append({"role": "tool", "tool_call_id": c.id,
                                  "content": json.dumps(_compact(result), ensure_ascii=False)})

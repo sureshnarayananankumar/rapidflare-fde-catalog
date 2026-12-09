@@ -100,3 +100,6 @@ details.more code{font:12px ui-monospace,Consolas,monospace}
 .prog .clock{font:600 13px ui-monospace,Consolas,monospace;color:var(--acc);min-width:52px}
 .steps{margin-top:6px;font-size:12px;color:var(--ok)}
 .took{font-weight:400;color:var(--mute);margin-left:4px}
+.alts{margin-top:10px;border:1px solid #ffe2b3;background:#fffaf0;border-radius:4px;padding:8px 12px;font-size:13px}
+.alts-h{font-weight:600;color:var(--warn);margin-bottom:4px}
+.alts ul{margin:0;padding-left:18px}
