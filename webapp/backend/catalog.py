@@ -96,7 +96,10 @@ class Catalog:
         if op == "contains":
             return str(want).lower() in str(have).lower()
         if op in ("eq", "ne"):
-            same = str(have).lower() == str(want).lower() if isinstance(have, str) else have == want
+            if isinstance(want, bool) and isinstance(have, str):  # "cellular eq true" = has any cellular
+                same = want
+            else:
+                same = str(have).lower() == str(want).lower() if isinstance(have, str) else have == want
             return same if op == "eq" else not same
         try:
             a, b = float(have), float(want)

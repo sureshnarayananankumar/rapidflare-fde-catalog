@@ -209,6 +209,7 @@ def _near_misses(name: str, result: Any, acc: dict[str, dict[str, Any]]) -> None
     """From a search result, keep each close alternative and the one requirement it fails (exact, from code)."""
     if name != "search_products" or not isinstance(result, dict):
         return
+    acc.clear()  # only the latest search counts: earlier ones may have used filters the model then corrected
     for n in result.get("near_misses", []):
         ff = n["failed_filter"]
         name_ = n["specs"].get("product_name", {}).get("value", n["id"])

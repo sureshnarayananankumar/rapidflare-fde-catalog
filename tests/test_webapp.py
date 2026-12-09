@@ -266,3 +266,19 @@ def test_not_stated_marker_respects_column_subsets():
     r = _compact(run_tool(main.catalog, "search_products",
                           {"filters": [{"column": "gmsl_camera_inputs", "op": "gte", "value": 4}]}))
     assert r["matches"][0]["lifecycle_status"] == "Active (p.1)"
+
+
+def test_bool_on_text_column_means_has_value():
+    r = client.post("/api/search", json={"filters": [{"column": "cellular", "op": "eq", "value": True},
+                                                     {"column": "gmsl_camera_inputs", "op": "gte", "value": 4}]}).json()
+    assert [m["id"] for m in r["matches"]] == ["Vecow_EAC_2100"]
+
+
+def test_close_alternatives_come_from_last_search_only():
+    from webapp.backend.agent import _near_misses, run_tool
+    acc = {}
+    bad = run_tool(main.catalog, "search_products", {"filters": [{"column": "cellular", "op": "eq", "value": "LTE"}]})
+    _near_misses("search_products", bad, acc)
+    good = run_tool(main.catalog, "search_products", {"filters": FANLESS_5G})
+    _near_misses("search_products", good, acc)
+    assert set(acc) == {"Seeed_Studio_reComputer_Industrial_J2012", "Aetina_AIB_MN33_S1"}
