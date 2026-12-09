@@ -28,8 +28,8 @@ MAX_TOOL_ROUNDS = 6
 TOOLS = [
     {
         "name": "list_columns",
-        "description": "List every catalog column you can filter or read: name, unit, meaning, and how many of the 20 "
-                       "products state it. Call this first when you are unsure of a column name.",
+        "description": "Meaning and coverage of catalog columns. The column names are already listed in your "
+                       "instructions; call this only if a column's meaning is unclear. Pass a group to keep it short.",
         "input_schema": {"type": "object", "properties": {
             "group": {"type": "string", "description": "Optional group, e.g. Performance, Power, Environment, I/O"}}},
     },
@@ -108,10 +108,42 @@ def run_tool(catalog: Catalog, name: str, args: dict[str, Any]) -> Any:
                     out.append({"id": pid, "error": "unknown product id; call list_products"})
             return out
         if name == "list_products":
-            return catalog.list(args.get("type"), args.get("query"))
+            return [{"id": p["id"], "name": p.get("product_name"), "type": p.get("product_type")}
+                    for p in catalog.list(args.get("type"), args.get("query"))]
         return {"error": f"unknown tool {name}"}
     except FilterError as e:
         return {"error": str(e)}
+
+
+def _compact(result: Any) -> Any:
+    """What the model sees: each spec as 'value unit (p.N)' instead of a dict. ~3x fewer tokens, same facts.
+    The full result is still used for the UI's source list."""
+    if isinstance(result, dict):
+        if "specs" in result and "datasheet" in result:
+            out = {"id": result["id"], "datasheet": result["datasheet"].removesuffix("_datasheet.pdf")}
+            for col, sp in result["specs"].items():
+                unit = f' {sp["unit"]}' if sp.get("unit") else ""
+                where = f'p.{sp["page"]}' if sp.get("page") else "derived"
+                out[col] = f'{sp["value"]}{unit} ({where})'
+            for k in ("qa_flags", "failed_filter"):
+                if result.get(k):
+                    out[k] = result[k]
+            return out
+        return {k: _compact(v) for k, v in result.items()}
+    if isinstance(result, list):
+        return [_compact(v) for v in result]
+    return result
+
+
+def column_index(catalog: Catalog) -> str:
+    """One line per group: the column names the model can filter on. Goes into the system prompt."""
+    groups: dict[str, list[str]] = {}
+    for d in catalog.dictionary:
+        if d["column"] in ("product_id", "summary", "source_file"):
+            continue
+        name = d["column"] + (f' ({d["unit"]})' if d["unit"] else "")
+        groups.setdefault(d["group"], []).append(name)
+    return "\n".join(f"- {g}: " + ", ".join(cols) for g, cols in groups.items())
 
 
 def _sources(result: Any, acc: set[tuple[str, int]]) -> None:
@@ -137,7 +169,7 @@ class Agent:
         self.provider = provider or kind      # display name, e.g. "groq"
         self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
         self.fallback_models = list(fallback_models or [])
-        self.system = PROMPT_FILE.read_text()
+        self.system = PROMPT_FILE.read_text() + "\n## Columns you can filter and read\n" + column_index(catalog) + "\n"
 
     def ready(self) -> bool:
         return self.client is not None
@@ -165,7 +197,7 @@ class Agent:
                 _sources(result, sources)
                 trace.append({"tool": block.name, "input": block.input})
                 results.append({"type": "tool_result", "tool_use_id": block.id,
-                                "content": json.dumps(result, ensure_ascii=False)})
+                                "content": json.dumps(_compact(result), ensure_ascii=False)})
             messages.append({"role": "user", "content": results})
         return {"answer": "I couldn't finish that lookup. Please rephrase or narrow the question.",
                 "tool_calls": trace, "sources": []}
@@ -194,7 +226,8 @@ class Agent:
                 result = run_tool(self.catalog, c.function.name, args)
                 _sources(result, sources)
                 trace.append({"tool": c.function.name, "input": args})
-                messages.append({"role": "tool", "tool_call_id": c.id, "content": json.dumps(result, ensure_ascii=False)})
+                messages.append({"role": "tool", "tool_call_id": c.id,
+                                 "content": json.dumps(_compact(result), ensure_ascii=False)})
         return {"answer": "I couldn't finish that lookup. Please rephrase or narrow the question.",
                 "tool_calls": trace, "sources": []}
 
@@ -205,7 +238,7 @@ class Agent:
         while True:
             try:
                 return self.client.chat.completions.create(model=self.model, messages=messages, tools=OPENAI_TOOLS,
-                                                           tool_choice="auto", temperature=0.2, max_tokens=1600)
+                                                           tool_choice="auto", temperature=0.2, max_tokens=1200)
             except Exception as e:  # openai.NotFoundError, or a 400 naming the model
                 status = getattr(e, "status_code", None)
                 text = str(e).lower()
