@@ -226,7 +226,7 @@ same; only the client changes.
 
 | Set this | Provider | Cost |
 |---|---|---|
-| `GROQ_API_KEY` | Groq (default `llama-3.3-70b-versatile`) | free tier, no credit card: [console.groq.com/keys](https://console.groq.com/keys) |
+| `GROQ_API_KEY` | Groq (tries `openai/gpt-oss-120b`, then other Groq models) | free tier, no credit card: [console.groq.com/keys](https://console.groq.com/keys) |
 | `GEMINI_API_KEY` | Google Gemini (default `gemini-3.8-flash`) | free tier: [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `ANTHROPIC_API_KEY` | Claude (default `claude-sonnet-5-5`) | paid |
 | `OPENAI_API_KEY` + `LLM_MODEL` (+ `OPENAI_BASE_URL`) | OpenAI or any compatible API | varies |

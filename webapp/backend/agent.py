@@ -14,6 +14,7 @@ Two kinds of LLM backends, picked by which key is set (see providers.py):
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any, Protocol
@@ -21,6 +22,7 @@ from typing import Any, Protocol
 from .catalog import Catalog, FilterError
 
 PROMPT_FILE = Path(__file__).with_name("system_prompt.md")
+log = logging.getLogger("assistant")
 MAX_TOOL_ROUNDS = 6
 
 TOOLS = [
@@ -111,12 +113,13 @@ def _sources(result: Any, acc: set[tuple[str, int]]) -> None:
 
 class Agent:
     def __init__(self, catalog: Catalog, client: LLMClient | None = None, model: str | None = None,
-                 kind: str = "anthropic", provider: str | None = None):
+                 kind: str = "anthropic", provider: str | None = None, fallback_models: list[str] | None = None):
         self.catalog = catalog
         self.client = client
         self.kind = kind                      # "anthropic" | "openai"
         self.provider = provider or kind      # display name, e.g. "groq"
         self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+        self.fallback_models = list(fallback_models or [])
         self.system = PROMPT_FILE.read_text()
 
     def ready(self) -> bool:
@@ -156,8 +159,7 @@ class Agent:
         messages += [{"role": m["role"], "content": m["content"]} for m in history]
         trace, sources = [], set()
         for _ in range(MAX_TOOL_ROUNDS + 1):
-            resp = self.client.chat.completions.create(model=self.model, messages=messages, tools=OPENAI_TOOLS,
-                                                       tool_choice="auto", temperature=0.2, max_tokens=1600)
+            resp = self._create_with_fallback(messages)
             msg = resp.choices[0].message
             calls = msg.tool_calls or []
             if not calls:
@@ -178,3 +180,18 @@ class Agent:
                 messages.append({"role": "tool", "tool_call_id": c.id, "content": json.dumps(result, ensure_ascii=False)})
         return {"answer": "I couldn't finish that lookup. Please rephrase or narrow the question.",
                 "tool_calls": trace, "sources": []}
+
+    def _create_with_fallback(self, messages: list[dict[str, Any]]):
+        """Call the current model; if the key may not use it (404 / model not found), move to the next one
+        and remember the choice for later requests."""
+        while True:
+            try:
+                return self.client.chat.completions.create(model=self.model, messages=messages, tools=OPENAI_TOOLS,
+                                                           tool_choice="auto", temperature=0.2, max_tokens=1600)
+            except Exception as e:  # openai.NotFoundError, or a 400 naming the model
+                status = getattr(e, "status_code", None)
+                model_problem = status == 404 or (status == 400 and "model" in str(e).lower())
+                if not (model_problem and self.fallback_models):
+                    raise
+                log.warning("model %s unavailable (%s); trying %s", self.model, status, self.fallback_models[0])
+                self.model = self.fallback_models.pop(0)

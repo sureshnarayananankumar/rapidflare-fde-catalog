@@ -144,7 +144,29 @@ def test_provider_selection(monkeypatch):
     assert providers.make_agent_args()["client"] is None
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
     a = providers.make_agent_args()
-    assert (a["provider"], a["kind"], a["model"]) == ("groq", "openai", "llama-3.3-70b-versatile")
+    assert (a["provider"], a["kind"], a["model"]) == ("groq", "openai", "openai/gpt-oss-120b")
+    assert "llama-3.3-70b-versatile" in a["fallback_models"]
     assert "groq.com" in str(a["client"].base_url)
     monkeypatch.setenv("LLM_MODEL", "openai/gpt-oss-120b")
     assert providers.make_agent_args()["model"] == "openai/gpt-oss-120b"
+
+
+class ModelGone(Exception):
+    status_code = 404
+
+
+def test_model_fallback(monkeypatch, tmp_path):
+    fake = FakeOpenAI()
+    real = fake.create
+
+    def create(**kw):
+        if kw["model"] == "gone-model":
+            raise ModelGone("The model `gone-model` does not exist or you do not have access to it.")
+        return real(**kw)
+    fake.create = create
+    ag = Agent(main.catalog, fake, model="gone-model", kind="openai", provider="groq", fallback_models=["ok-model"])
+    monkeypatch.setattr(main, "agent", ag)
+    monkeypatch.setattr(main, "LOG_DIR", tmp_path)
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Orin NX TOPS?"}]})
+    assert r.status_code == 200 and ag.model == "ok-model"
+    assert all(c["model"] == "ok-model" for c in fake.calls)
