@@ -170,3 +170,32 @@ def test_model_fallback(monkeypatch, tmp_path):
     r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Orin NX TOPS?"}]})
     assert r.status_code == 200 and ag.model == "ok-model"
     assert all(c["model"] == "ok-model" for c in fake.calls)
+
+
+def test_optional_tool_args_accept_null():
+    from webapp.backend.agent import OPENAI_TOOLS
+    cols = next(t for t in OPENAI_TOOLS if t["function"]["name"] == "list_columns")["function"]["parameters"]
+    assert cols["properties"]["group"]["type"] == ["string", "null"]
+    search = next(t for t in OPENAI_TOOLS if t["function"]["name"] == "search_products")["function"]["parameters"]
+    assert search["properties"]["filters"]["type"] == "array"          # required: unchanged
+    assert None in search["properties"]["type"]["enum"]
+
+
+class ToolRejected(Exception):
+    status_code = 400
+
+
+def test_retry_once_on_rejected_tool_call(monkeypatch, tmp_path):
+    fake = FakeOpenAI()
+    real, state = fake.create, {"failed": False}
+
+    def create(**kw):
+        if not state["failed"]:
+            state["failed"] = True
+            raise ToolRejected("Error code: 400 - tool call validation failed: parameters for tool list_columns")
+        return real(**kw)
+    fake.create = create
+    monkeypatch.setattr(main, "agent", Agent(main.catalog, fake, model="m", kind="openai", provider="groq"))
+    monkeypatch.setattr(main, "LOG_DIR", tmp_path)
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Orin NX TOPS?"}]})
+    assert r.status_code == 200 and r.json()["answer"].startswith("Orin NX 16GB")

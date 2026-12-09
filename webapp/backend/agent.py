@@ -67,8 +67,23 @@ TOOLS = [
 ]
 
 
+def _nullable_optionals(schema: dict[str, Any]) -> dict[str, Any]:
+    """OpenAI-compatible providers (Groq) validate tool arguments strictly, and models often send null for an
+    optional field. Allow null on every optional property."""
+    out = json.loads(json.dumps(schema))
+    required = set(out.get("required", []))
+    for name, prop in out.get("properties", {}).items():
+        if name in required or "type" not in prop:
+            continue
+        types = prop["type"] if isinstance(prop["type"], list) else [prop["type"]]
+        prop["type"] = types + ["null"]
+        if "enum" in prop:
+            prop["enum"] = prop["enum"] + [None]
+    return out
+
+
 OPENAI_TOOLS = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
-                                                "parameters": t["input_schema"]}} for t in TOOLS]
+                                                "parameters": _nullable_optionals(t["input_schema"])}} for t in TOOLS]
 
 
 class LLMClient(Protocol):  # anthropic.Anthropic or openai.OpenAI (tests inject fakes)
@@ -184,13 +199,19 @@ class Agent:
     def _create_with_fallback(self, messages: list[dict[str, Any]]):
         """Call the current model; if the key may not use it (404 / model not found), move to the next one
         and remember the choice for later requests."""
+        retried = False
         while True:
             try:
                 return self.client.chat.completions.create(model=self.model, messages=messages, tools=OPENAI_TOOLS,
                                                            tool_choice="auto", temperature=0.2, max_tokens=1600)
             except Exception as e:  # openai.NotFoundError, or a 400 naming the model
                 status = getattr(e, "status_code", None)
-                model_problem = status == 404 or (status == 400 and "model" in str(e).lower())
+                text = str(e).lower()
+                if status == 400 and "tool call validation failed" in text and not retried:
+                    retried = True  # the model wrote bad tool arguments: ask once more
+                    log.warning("tool call rejected by provider; retrying once")
+                    continue
+                model_problem = status == 404 or (status == 400 and "model" in text and "tool call" not in text)
                 if not (model_problem and self.fallback_models):
                     raise
                 log.warning("model %s unavailable (%s); trying %s", self.model, status, self.fallback_models[0])
