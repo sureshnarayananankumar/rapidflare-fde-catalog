@@ -1,0 +1,212 @@
+[
+ {
+  "product_id": "AI_Blox_Blox_MX1010_1",
+  "severity": "info",
+  "check": "no TOPS figure",
+  "detail": "no Max AI Performance row; only fp32_tflops=0.236"
+ },
+ {
+  "product_id": "AI_Blox_Blox_MX1010_1",
+  "severity": "warning",
+  "check": "shock == vibration",
+  "detail": "both are 'EN 60068-2-6/EN 60068-2-27'; shock is normally IEC/EN 60068-2-27 alone"
+ },
+ {
+  "product_id": "Aetina_AIB_MN33_S1",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=70 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "Aetina_AIB_MN33_S1",
+  "severity": "info",
+  "check": "different module SKU",
+  "detail": "system uses 'Jetson Orin NX 8GB'; catalog only has NVIDIA_Jetson_Orin_NX_16GB. ai_tops: system 70 vs module 100, fp32_tflops: system 1.56 vs module 1.88, memory_gb: system 8 vs module 16. Expected for a smaller variant."
+ },
+ {
+  "product_id": "NVIDIA_IGX_Orin_700",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=1705 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_IGX_T5000",
+  "severity": "info",
+  "check": "no TOPS figure",
+  "detail": "no Max AI Performance row; only fp4_tflops=2070"
+ },
+ {
+  "product_id": "NVIDIA_IGX_T5000",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_IGX_Thor_Developer_Kit_Mini",
+  "severity": "info",
+  "check": "no TOPS figure",
+  "detail": "no Max AI Performance row; only fp4_tflops=2070"
+ },
+ {
+  "product_id": "NVIDIA_IGX_Thor_Developer_Kit_Mini",
+  "severity": "info",
+  "check": "kit form factor",
+  "detail": "form_factor '699-pin B2B (100x87mm)' describes the module inside the kit, not the kit"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Orin_32GB",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Orin_64GB",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Orin_Industrial",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=248 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Orin_Industrial",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Thor_T5000",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=1035 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Thor_T5000",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Xavier_32GB",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=32 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_AGX_Xavier_32GB",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Nano",
+  "severity": "info",
+  "check": "no TOPS figure",
+  "detail": "no Max AI Performance row; only fp32_tflops=0.236"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Nano",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Orin_NX_16GB",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=100 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Orin_NX_16GB",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Orin_Nano_8GB",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=40 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Orin_Nano_8GB",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Orin_Nano_Super_Developer_Kit",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=40 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Orin_Nano_Super_Developer_Kit",
+  "severity": "info",
+  "check": "kit form factor",
+  "detail": "form_factor '260-pin SO-DIMM (69.6x45mm)' describes the module inside the kit, not the kit"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_T4000",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=600 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_T4000",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_TX2",
+  "severity": "info",
+  "check": "no TOPS figure",
+  "detail": "no Max AI Performance row; only fp32_tflops=0.666"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_TX2",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Xavier_NX_16GB",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=21 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "NVIDIA_Jetson_Xavier_NX_16GB",
+  "severity": "info",
+  "check": "no ambient temp",
+  "detail": "module lists TTP/junction limit only; ambient range depends on the carrier/system"
+ },
+ {
+  "product_id": "Neousys_NRU_120S",
+  "severity": "conflict",
+  "check": "system vs module",
+  "detail": "system names module 'Jetson AGX Xavier 32GB' but ai_tops: system 22 vs module 32 (module sheet NVIDIA_Jetson_AGX_Xavier_32GB). Confirm with vendor."
+ },
+ {
+  "product_id": "Seeed_Studio_reComputer_Industrial_J2012",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=21 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "Vecow_EAC_2100",
+  "severity": "info",
+  "check": "TOPS basis missing",
+  "detail": "ai_tops=21 but the sheet does not say INT8 sparse/dense"
+ },
+ {
+  "product_id": "Vecow_EAC_2100",
+  "severity": "info",
+  "check": "different module SKU",
+  "detail": "system does not name the exact SKU; catalog only has NVIDIA_Jetson_Xavier_NX_16GB. memory_gb: system 8 vs module 16. Expected for a smaller variant."
+ }
+]

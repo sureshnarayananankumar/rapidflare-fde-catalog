@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Assistant</title>
+<meta name="claude:search" content="A product assistant console for NVIDIA Jetson and IGX modules and partner edge AI systems. Ask spec, comparison, filter and recommendation questions and get answers cited to the datasheet page. A chat thread beside a product list with type filters and sourced specs, in a plain business-software style. A pre-sales demo agent, product selector or datasheet assistant.">
+<style>
+/* VOICE: plain business software. Quiet, dense, exact.
+   IDEA: an applications engineer's desk tool - parts list on the left, thread on the right.
+   PICTURE: the working console itself.
+   COLOUR and TYPE: fixed light theme, navy bar, one blue for actions; system UI font, tabular figures.
+   LAYOUT: 48px app bar; sidebar 320px + thread; stacks under 860px. */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light;--bg:#f4f5f7;--panel:#fff;--ink:#172b4d;--mute:#5e6c84;--line:#dfe1e6;--soft:#f4f5f7;--acc:#0b5cad;--warn:#974f0c;--ok:#216e4e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{height:48px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#1d2b3a;color:#fff;border-bottom:1px solid #0f1a26}
+.bar .mk{width:22px;height:22px;border-radius:3px;background:#fff;color:#1d2b3a;font:700 11px/22px Arial,sans-serif;text-align:center}
+.bar .sep{background:#3b4b5c!important}.bar .app,.bar .by{color:#b3bac5!important}
+.bar .co{font-weight:600}
+.bar .sep{width:1px;height:18px;background:var(--line)}
+.bar .app{color:var(--mute)}
+.bar .by{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+@media(max-width:520px){.bar .by{display:none}}
+</style>
+<header class="bar"><span class="mk" aria-hidden="true">NM</span><span class="co">NVIDIA Marketplace</span><span class="sep"></span><span class="app">Product Assistant</span><span class="by">Powered by Rapidflare</span></header>
+
+<style>
+.wrap{display:grid;grid-template-columns:320px minmax(0,1fr);height:calc(100vh - 48px);min-height:560px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);height:auto}}
+.side{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+@media(max-width:860px){.side{order:2;border-right:0;border-top:1px solid var(--line)}}
+.side .hd{padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+.side h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--mute)}
+.side input{width:100%;border:1px solid var(--line);border-radius:4px;padding:7px 9px;background:var(--panel);font-size:16px}
+.seg{display:flex;margin-top:8px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{flex:1;border:0;background:none;padding:6px 4px;font-size:13px;cursor:pointer;color:var(--mute);min-height:32px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:500}
+.list{overflow-y:auto;flex:1}
+.row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 14px;cursor:pointer}
+.row:hover{background:var(--soft)}
+.row .n{font-weight:500;display:flex;gap:8px;align-items:baseline}
+.row .s{display:block;font-size:13px;color:var(--mute)}
+.eol{font-size:11px;color:var(--warn);border:1px solid currentColor;border-radius:3px;padding:0 4px;font-weight:500}
+.spec{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;table-layout:fixed}
+.spec td{padding:3px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.spec td:first-child{color:var(--mute);width:46%;padding-right:8px}
+.pg{color:var(--mute);font:12px ui-monospace,Consolas,monospace;margin-left:6px}
+.count{font-size:12px;color:var(--mute);padding:8px 14px;border-top:1px solid var(--line)}
+</style>
+<div class="wrap">
+<aside class="side" aria-label="Products">
+  <div class="hd">
+    <h2>Products</h2>
+    <input id="flt" placeholder="Search name, family, vendor" aria-label="Search products">
+    <div class="seg" role="group" aria-label="Product type">
+      <button data-t="" aria-pressed="true">All</button><button data-t="m" aria-pressed="false">Modules</button><button data-t="k" aria-pressed="false">Kits</button><button data-t="s" aria-pressed="false">Systems</button>
+    </div>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="count" id="count"></div>
+</aside>
+
+<style>
+.main{display:flex;flex-direction:column;min-height:0}
+.thread{flex:1;overflow-y:auto;padding:24px clamp(16px,4vw,48px)}
+.inner{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.intro h1{font-size:18px;font-weight:600;margin:0 0 4px}
+.try-h{font-size:12px;font-weight:600;color:var(--mute);margin:0 0 6px;text-transform:none}
+.intro p{margin:0 0 16px;color:var(--mute)}
+.try{border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.try{counter-reset:t}.try button{display:flex;gap:12px;width:100%;text-align:left;border:0;background:none;padding:10px 14px;cursor:pointer;align-items:baseline;counter-increment:t}
+.try button::before{content:counter(t);flex:none;width:18px;color:var(--mute);font-size:12px}
+.try button+button{border-top:1px solid var(--line)}
+.try button:hover{background:var(--soft)}
+.try .k{flex:none;width:92px;font-size:13px;color:var(--mute)}
+.try .q{color:var(--acc)}.try button:hover .q{text-decoration:underline}
+.you{align-self:flex-end;max-width:80%}
+.you .t{background:#e9f2ff;border:1px solid #cce0ff;border-radius:4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.meta{font-size:11px;color:var(--mute);margin-top:3px}.you .meta{text-align:right}
+.bot{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 16px}
+.bot .who{display:flex;align-items:center;gap:8px}
+.bot .av{width:20px;height:20px;border-radius:3px;background:#1d2b3a;color:#fff;font:700 9px/20px Arial,sans-serif;text-align:center}
+.acts{display:flex;gap:6px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+.acts button{border:1px solid var(--line);background:var(--panel);border-radius:3px;padding:3px 10px;font-size:12px;cursor:pointer;min-height:28px}
+.acts button:hover{border-color:#b3bac5}.acts button[aria-pressed=true]{background:#e9f2ff;border-color:#85b8ff;color:var(--acc)}
+.acts .sp{flex:1}
+.bot .who{font-size:12px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.bot .body{overflow-wrap:anywhere}
+.bot p{margin:0 0 10px}.bot ul{margin:0 0 10px;padding-left:20px}.bot li{margin:2px 0}
+.bot table{border-collapse:collapse;font-size:14px;margin:4px 0 12px;display:block;overflow-x:auto;max-width:100%}
+
+.bot th{font-weight:600;text-align:left;background:var(--soft);border-bottom:1px solid var(--line);padding:6px 10px;white-space:nowrap;font-size:12px;color:var(--mute)}
+.bot td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.bot tr:nth-child(odd) td{background:#fafbfc}
+.bot code{font:13px ui-monospace,Consolas,monospace;background:var(--soft);padding:0 3px;border-radius:3px}
+.cite{color:var(--mute);font:12px ui-monospace,Consolas,monospace;white-space:nowrap}
+.wait{color:var(--mute)}
+.compose{border-top:1px solid var(--line);background:var(--panel);padding:12px clamp(16px,4vw,48px)}
+.compose form{max-width:780px;margin:0 auto;display:flex;gap:8px}
+.compose textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:4px;padding:9px 11px;background:var(--panel);font-size:16px;min-height:44px}
+.go{background:var(--acc);color:#fff;border:0;border-radius:3px;padding:0 18px;min-height:44px;font-weight:500;cursor:pointer}
+.go[disabled]{opacity:.5;cursor:default}
+.fine{max-width:780px;margin:6px auto 0;font-size:12px;color:var(--mute)}
+</style>
+<section class="main" aria-label="Assistant">
+  <div class="thread" id="thread"><div class="inner" id="log">
+    <div class="intro" id="intro">
+      <h1>Find the right module or system</h1>
+      <p>Ask about specs, compare parts, or describe your requirements. Answers come from 20 manufacturer datasheets, with the page for every figure.</p>
+      <div class="try-h">Suggested questions</div><div class="try" id="try"></div>
+    </div>
+  </div></div>
+  <div class="compose">
+    <form id="f"><textarea id="q" rows="1" placeholder="Ask about a product or describe your requirements" aria-label="Your question"></textarea><button class="go" id="go">Send</button></form>
+    <div class="fine" id="note">Prices and lead times are handled by the sales team. Questions are saved so the team can review answers.</div>
+  </div>
+</section>
+</div>
+
+<script id="catalog" type="application/json">{"units":{"price_usd":"USD","lifecycle_until":"year","cuda_cores":"cores","tensor_cores":"cores","cpu_cores":"cores","nvdla_engines":"engines","ai_tops":"TOPS","ai_tops_super":"TOPS","fp4_tflops":"TFLOPS","fp32_tflops":"TFLOPS","fp32_tflops_super":"TFLOPS","fp16_tflops":"TFLOPS","ai_tops_peak":"TOPS","memory_gb":"GB","memory_bw_gbps":"GB/s","memory_bw_super_gbps":"GB/s","storage_gb":"GB","drive_bays_2_5in":"bays","power_w_min":"W","power_w_max":"W","power_super_w_min":"W","power_super_w_max":"W","max_power_consumption_w":"W","power_input_v_min":"V","power_input_v_max":"V","poe_budget_w":"W","op_temp_min_c":"°C","op_temp_max_c":"°C","module_ttp_max_c":"°C","module_tj_max_c":"°C","ethernet_ports":"ports","max_ethernet_gbps":"Gb/s","sfp_qsfp_ports":"ports","poe_ports":"ports","usb_ports":"ports","can_ports":"ports","serial_ports":"ports","dio_channels":"ch","di_channels":"ch","do_channels":"ch","mipi_camera_inputs":"inputs","gmsl_camera_inputs":"inputs","m2_slots":"slots","mpcie_slots":"slots","pcie_gen":"gen","dims_l_mm":"mm","dims_w_mm":"mm","dims_h_mm":"mm","weight_g":"g"},"products":[{"id":"AI_Blox_Blox_MX1010_1","file":"AI_Blox_Blox_MX1010_1_datasheet.pdf","specs":{"product_name":["Blox - MX1010-1",1],"has_poe":[true,1],"has_hdmi":[true,1],"has_mpcie":[true,1],"has_can":[true,1],"has_m2":[true,1],"has_sim":[true,1],"usb_ports":[1,1],"has_dio":[true,1],"has_sd":[true,1],"can_ports":[1,1],"ethernet_ports":[1,1],"mpcie_slots":[1,1],"dio_channels":[12,1],"max_ethernet_gbps":[1,1],"power_input_v_min":[12,1],"power_input_v_max":[24,1],"storage_gb":[16,1],"cooling":["Fanless",1],"op_temp_max_c":[60,1],"op_temp_min_c":[-25,1],"manufacturer":["AI Blox",1],"product_line":["BLOX",1],"marketplace_listings":["NVIDIA Jetson Marketplace",1],"partner_programs":["NVIDIA Jetson Partner Network",1],"certifications":["CE",1],"weight_g":[700,1],"ip_rating":["IP67",1],"shock_rating":["EN 60068-2-6/EN 60068-2-27",1],"dims_l_mm":[115,1],"dims_w_mm":[41,1],"dims_h_mm":[227.2,1],"vibration_rating":["EN 60068-2-6/EN 60068-2-27",1],"fp32_tflops":[0.236,1],"has_wifi_bt":[true,1],"cellular":["4G/LTE",1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Nano",2],"summary":["AI Blox BLOX edge AI system; supported Jetson families: Jetson Nano; cooling: Fanless.",1],"product_type":["Edge AI System","derived"],"module_in_catalog":["NVIDIA_Jetson_Nano (same family, not same SKU)","derived"]}},{"id":"Aetina_AIB_MN33_S1","file":"Aetina_AIB_MN33_S1_datasheet.pdf","specs":{"product_name":["AIB-MN33-S1",1],"has_poe":[true,1],"has_hdmi":[true,1],"has_can":[true,1],"has_m2":[true,1],"m2_keys":["B-key 3052; E-key 2230; M-key 2242",1],"has_sim":[true,1],"usb_ports":[4,1],"has_dio":[true,1],"has_serial":[true,1],"mipi_camera_inputs":[2,1],"m2_slots":[3,1],"can_ports":[1,1],"ethernet_ports":[3,1],"poe_ports":[2,1],"dio_channels":[7,1],"serial_ports":[1,1],"max_ethernet_gbps":[1,1],"poe_standard":["802.3af",1],"power_input_v_min":[12,1],"power_input_v_max":[24,1],"poe_budget_w":[30,1],"max_power_consumption_w":[78,1],"memory_gb":[8,1],"storage_gb":[128,1],"op_temp_max_c":[80,1],"op_temp_min_c":[-25,1],"op_temp_condition":["Depends on power mode",1],"manufacturer":["Aetina",1],"product_line":["Mini Series",1],"lifecycle_status":["Active",1],"sdk_support":["JetPack 6.2",1],"partner_programs":["NVIDIA Jetson Partner Network",1],"certifications":["CE; FCC Class A; UKCA",2],"weight_g":[164,2],"shock_rating":["10 G, IEC 60068-2-27, half sine, 11 ms duration",2],"dims_l_mm":[128,2],"dims_w_mm":[96.75,2],"dims_h_mm":[27.44,2],"vibration_rating":["1 Grms, IEC 60068-2-64, random, 5 ~ 500 Hz, 1 hr/axis",2],"ai_tops":[70,2],"fp32_tflops":[1.56,2],"ai_tops_super":[117,2],"fp32_tflops_super":[2.4,2],"has_wifi_bt":[true,2],"cellular":["5G",2],"compute_module":["Jetson Orin NX 8GB",2],"platform":["NVIDIA Jetson",2],"module_family":["Jetson Orin NX",2],"humidity":["95% @ 40°C (104°F) (non-condensing)",2],"summary":["Aetina Mini Series palm-sized carrier board + Jetson Orin NX 8GB (Super Mode) platform, 117 TOPS, 1x GbE + 2x GbE PoE PSE (802.3af, 30W total), 2x 4-lane MIPI CSI-2, HDMI 2.0, 3x USB Type-A + OTG Type-C, CAN FD, RS-232/422/485, 7x GPIO, M.2 B/E/M-key with 128GB NVMe, 12-24 VDC, -25 to +80 °C.",1],"product_type":["Edge AI System","derived"],"ai_tops_peak":[117,"derived"],"module_in_catalog":["NVIDIA_Jetson_Orin_NX_16GB (same family, not same SKU)","derived"]}},{"id":"NVIDIA_IGX_Orin_700","file":"NVIDIA_IGX_Orin_700_datasheet.pdf","specs":{"product_name":["IGX Orin 700",1],"memory_gb":[64,1],"memory_type":["LPDDR5",1],"cpu_cores":[12,1],"tensor_cores":[64,1],"cuda_cores":[2048,1],"gpu_architecture":["Ampere",1],"product_type":["Board Kit",1],"ai_tops":[1705,1],"platform":["NVIDIA IGX",1],"module_family":["IGX Orin",1],"summary":["IGX Orin MicroATX board kit with dGPU support, functional safety, integrated dual 100Gb/s ConnectX-7 and BMC; up to 1705 TOPS, 64GB LPDDR5 with ECC, up to 125 W without dGPU, 10-year lifecycle (until 2033).",1],"lifecycle_until":[2033,1],"power_w_max":[125,1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[1705,"derived"]}},{"id":"NVIDIA_IGX_T5000","file":"NVIDIA_IGX_T5000_datasheet.pdf","specs":{"product_name":["IGX T5000",1],"power_w_min":[40,1],"power_w_max":[130,1],"memory_gb":[128,1],"memory_type":["LPDDR5X",1],"memory_bw_gbps":[273,1],"cpu_cores":[14,1],"cuda_cores":[2560,1],"gpu_architecture":["Blackwell",1],"product_type":["System-on-Module",1],"form_factor":["699-pin B2B (100x87mm)",1],"fp4_tflops":[2070,1],"platform":["NVIDIA IGX",1],"module_family":["IGX Thor",1],"summary":["IGX Thor system-on-module (P/N 900-23834-0080-000) for custom carrier boards with optional functional safety; a separate SKU from Jetson T5000 (P/N 900-13834-0080-001) but form-factor and pin-compatible with it. 2070 FP4 TFLOPS (sparse), 2560-core Blackwell GPU, 14-core Neoverse-V3AE, 128GB LPDDR5X, 4x 25GbE, 699-pin B2B, 40-130 W; no dGPU support (use IGX T7000).",1],"manufacturer":["NVIDIA","derived"]}},{"id":"NVIDIA_IGX_Thor_Developer_Kit_Mini","file":"NVIDIA_IGX_Thor_Developer_Kit_Mini_datasheet.pdf","specs":{"product_name":["IGX Thor Developer Kit Mini",1],"sfp_qsfp_ports":[1,1],"max_ethernet_gbps":[25,1],"power_w_min":[40,1],"power_w_max":[130,1],"memory_gb":[128,1],"memory_type":["LPDDR5X",1],"memory_bw_gbps":[273,1],"cpu_cores":[14,1],"cuda_cores":[2560,1],"gpu_architecture":["Blackwell",1],"product_type":["Developer Kit",1],"form_factor":["699-pin B2B (100x87mm)",1],"dims_l_mm":[243.19,1],"dims_w_mm":[112.4,1],"dims_h_mm":[56.88,1],"fp4_tflops":[2070,1],"platform":["NVIDIA IGX",1],"module_family":["IGX Thor",1],"summary":["Compact IGX Thor development kit for robotic safety built on the IGX T5000 module; 2070 FP4 TFLOPS (sparse), 128GB LPDDR5X, QSFP28 4x25GbE, 5GbE RJ45, Wi-Fi 6E, safety MCU, 40-130 W. Size 243.19 x 112.40 x 56.88 mm (height includes feet, carrier board, module and thermal solution).",1],"manufacturer":["NVIDIA","derived"]}},{"id":"NVIDIA_Jetson_AGX_Orin_32GB","file":"NVIDIA_Jetson_AGX_Orin_32GB_datasheet.pdf","specs":{"product_name":["Jetson AGX Orin 32GB",1],"power_w_min":[15,1],"power_w_max":[40,1],"power_super_w_min":[15,1],"power_super_w_max":[60,1],"memory_gb":[32,1],"memory_type":["LPDDR5",1],"memory_bw_gbps":[204.8,1],"cpu_cores":[8,1],"tensor_cores":[56,1],"nvdla_engines":[2,1],"cuda_cores":[1792,1],"gpu_architecture":["Ampere",1],"module_ttp_max_c":[80,1],"product_type":["System-on-Module",1],"form_factor":["699-pin B2B (100x87mm)",1],"ai_tops":[200,1],"ai_tops_basis":["INT8 TOPS (sparse, Base)",1],"fp32_tflops":[3.8,1],"ai_tops_super":[241,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson AGX Orin",1],"summary":["Ampere SoM; up to 200 INT8 TOPS (sparse), 1792 CUDA + 56 Tensor cores, 8-core Cortex-A78AE, 32GB LPDDR5, 15–40W.",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[241,"derived"]}},{"id":"NVIDIA_Jetson_AGX_Orin_64GB","file":"NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf","specs":{"product_name":["Jetson AGX Orin 64GB",1],"power_w_min":[15,1],"power_w_max":[60,1],"memory_gb":[64,1],"memory_type":["LPDDR5",1],"memory_bw_gbps":[204.8,1],"cpu_cores":[12,1],"tensor_cores":[64,1],"nvdla_engines":[2,1],"cuda_cores":[2048,1],"gpu_architecture":["Ampere",1],"module_ttp_max_c":[80,1],"product_type":["System-on-Module",1],"form_factor":["699-pin B2B (100x87mm)",1],"ai_tops":[275,1],"fp32_tflops":[5.3,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson AGX Orin",1],"summary":["Flagship Ampere SoM; up to 275 INT8 TOPS (sparse), 2048 CUDA + 64 Tensor cores, 12-core Cortex-A78AE, 64GB LPDDR5 (204.8 GB/s), dual NVDLA, 15–60W.",1],"ai_tops_basis":["INT8 TOPS (sparse)",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[275,"derived"]}},{"id":"NVIDIA_Jetson_AGX_Orin_Industrial","file":"NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf","specs":{"product_name":["Jetson AGX Orin Industrial",1],"power_w_min":[15,1],"power_w_max":[75,1],"memory_gb":[64,1],"memory_type":["LPDDR5",1],"memory_bw_gbps":[204.8,1],"cpu_cores":[12,1],"tensor_cores":[64,1],"nvdla_engines":[2,1],"cuda_cores":[2048,1],"gpu_architecture":["Ampere",1],"module_ttp_max_c":[85,1],"product_type":["System-on-Module",1],"form_factor":["699-pin B2B (100x87mm)",1],"ai_tops":[248,1],"fp32_tflops":[4.8,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson AGX Orin",1],"summary":["Industrial-grade Ampere SoM; up to 248 INT8 TOPS, 2048 CUDA + 64 Tensor cores, 64GB LPDDR5, extended temp, 15–75W; pin-compatible with AGX Orin.",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[248,"derived"]}},{"id":"NVIDIA_Jetson_AGX_Thor_T5000","file":"NVIDIA_Jetson_AGX_Thor_T5000_datasheet.pdf","specs":{"product_name":["Jetson AGX Thor T5000",1],"power_w_min":[40,1],"power_w_max":[130,1],"memory_gb":[128,1],"memory_type":["LPDDR5X",1],"memory_bw_gbps":[273,1],"cpu_cores":[14,1],"cuda_cores":[2560,1],"gpu_architecture":["Blackwell",1],"module_ttp_max_c":[80,1],"module_tj_max_c":[115,1],"product_type":["System-on-Module",1],"ai_tops":[1035,1],"fp4_tflops":[2070,1],"fp32_tflops":[8.064,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Thor",1],"summary":["Flagship Blackwell-generation SoM for physical AI/humanoid robotics; up to 2070 FP4 TFLOPS, 128GB LPDDR5X (273 GB/s), PCIe Gen5, 25GbE, dual NVDEC/NVENC, MIG-capable.",1],"pcie_gen":[5,1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[1035,"derived"]}},{"id":"NVIDIA_Jetson_AGX_Xavier_32GB","file":"NVIDIA_Jetson_AGX_Xavier_32GB_datasheet.pdf","specs":{"product_name":["Jetson AGX Xavier 32GB",1],"power_w_min":[10,1],"power_w_max":[30,1],"memory_gb":[32,1],"memory_type":["LPDDR4x",1],"memory_bw_gbps":[136.5,1],"cpu_cores":[8,1],"tensor_cores":[64,1],"nvdla_engines":[2,1],"cuda_cores":[512,1],"gpu_architecture":["Volta",1],"module_ttp_max_c":[80,1],"product_type":["System-on-Module",1],"form_factor":["699-pin B2B (100x87mm)",1],"ai_tops":[32,1],"fp32_tflops":[1.41,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson AGX Xavier",1],"summary":["Volta SoM; up to 32 INT8 TOPS, 512 CUDA + 64 Tensor cores, 8-core Carmel, 32GB LPDDR4x, 10–30W.",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[32,"derived"]}},{"id":"NVIDIA_Jetson_Nano","file":"NVIDIA_Jetson_Nano_datasheet.pdf","specs":{"product_name":["Jetson Nano",1],"power_w_min":[5,1],"power_w_max":[10,1],"memory_gb":[4,1],"memory_type":["LPDDR4",1],"memory_bw_gbps":[25.6,1],"cpu_cores":[4,1],"tensor_cores":[0,1],"nvdla_engines":[0,1],"cuda_cores":[128,1],"gpu_architecture":["Maxwell",1],"product_type":["System-on-Module",1],"form_factor":["260-pin SO-DIMM (69.6x45mm)",1],"fp32_tflops":[0.236,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Nano",1],"summary":["Entry Maxwell SoM; 472 GFLOPS FP16, 128 CUDA cores, 4-core Cortex-A57, 4GB LPDDR4 (25.6 GB/s), 5–10W; for entry edge AI/IoT.",1],"fp16_tflops":[0.472,1],"manufacturer":["NVIDIA","derived"]}},{"id":"NVIDIA_Jetson_Orin_NX_16GB","file":"NVIDIA_Jetson_Orin_NX_16GB_datasheet.pdf","specs":{"product_name":["Jetson Orin NX 16GB",1],"power_w_min":[10,1],"power_w_max":[25,1],"power_super_w_min":[10,1],"power_super_w_max":[40,1],"memory_gb":[16,1],"memory_type":["LPDDR5",1],"memory_bw_gbps":[102,1],"memory_bw_super_gbps":[102,1],"cpu_cores":[8,1],"tensor_cores":[32,1],"nvdla_engines":[2,1],"cuda_cores":[1024,1],"gpu_architecture":["Ampere",1],"module_tj_max_c":[105,1],"product_type":["System-on-Module",1],"form_factor":["260-pin SO-DIMM (69.6x45mm)",1],"ai_tops":[100,1],"fp32_tflops":[1.88,1],"ai_tops_super":[157,1],"fp32_tflops_super":[2.4,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Orin NX",1],"summary":["Compact Ampere SoM; up to 157 INT8 TOPS (Super mode), 1024 CUDA + 32 Tensor cores, 8-core Cortex-A78AE, 16GB LPDDR5, 10–40W.",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[157,"derived"]}},{"id":"NVIDIA_Jetson_Orin_Nano_8GB","file":"NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf","specs":{"product_name":["Jetson Orin Nano 8GB",1],"power_w_min":[7,1],"power_w_max":[15,1],"power_super_w_min":[7,1],"power_super_w_max":[25,1],"memory_gb":[8,1],"memory_type":["LPDDR5",1],"memory_bw_gbps":[68,1],"memory_bw_super_gbps":[102,1],"cpu_cores":[6,1],"tensor_cores":[32,1],"nvdla_engines":[0,1],"cuda_cores":[1024,1],"gpu_architecture":["Ampere",1],"module_tj_max_c":[105,1],"product_type":["System-on-Module",1],"form_factor":["260-pin SO-DIMM (69.6x45mm)",1],"ai_tops":[40,1],"ai_tops_super":[67,1],"fp32_tflops_super":[2.1,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Orin Nano",1],"summary":["Entry Ampere SoM; up to 67 INT8 TOPS (Super mode), 1024 CUDA + 32 Tensor cores, 6-core Cortex-A78AE, 8GB LPDDR5 (102 GB/s), 7–25W.",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[67,"derived"]}},{"id":"NVIDIA_Jetson_Orin_Nano_Super_Developer_Kit","file":"NVIDIA_Jetson_Orin_Nano_Super_Developer_Kit_datasheet.pdf","specs":{"product_name":["Jetson Orin Nano Super Developer Kit",1],"max_ethernet_gbps":[1,1],"power_w_min":[7,1],"power_w_max":[15,1],"power_super_w_min":[7,1],"power_super_w_max":[25,1],"memory_gb":[8,1],"memory_type":["LPDDR5",1],"memory_bw_gbps":[68,1],"memory_bw_super_gbps":[102,1],"cpu_cores":[6,1],"tensor_cores":[32,1],"nvdla_engines":[0,1],"cuda_cores":[1024,1],"gpu_architecture":["Ampere",1],"op_temp_max_c":[35,1],"op_temp_min_c":[0,1],"product_type":["Developer Kit",1],"form_factor":["260-pin SO-DIMM (69.6x45mm)",1],"ai_tops":[40,1],"ai_tops_super":[67,1],"fp32_tflops_super":[2.1,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Orin Nano",1],"summary":["Compact dev kit (67 TOPS Super mode), $249; reference carrier compatible with all Orin NX/Orin Nano modules.",1],"price_usd":[249,1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[67,"derived"]}},{"id":"NVIDIA_Jetson_T4000","file":"NVIDIA_Jetson_T4000_datasheet.pdf","specs":{"product_name":["Jetson T4000",1],"power_w_min":[40,1],"power_w_max":[70,1],"memory_gb":[64,1],"memory_type":["LPDDR5X",1],"memory_bw_gbps":[273,1],"cpu_cores":[12,1],"cuda_cores":[1536,1],"gpu_architecture":["Blackwell",1],"module_ttp_max_c":[75,1],"module_tj_max_c":[115,1],"product_type":["System-on-Module",1],"ai_tops":[600,1],"fp4_tflops":[1200,1],"fp32_tflops":[4.7,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Thor",1],"summary":["Mid-tier Blackwell Thor SoM; up to 1200 FP4 TFLOPS, 64GB memory, 40–70W — over 4x AGX Orin AI compute with high energy efficiency.",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[600,"derived"]}},{"id":"NVIDIA_Jetson_TX2","file":"NVIDIA_Jetson_TX2_datasheet.pdf","specs":{"product_name":["Jetson TX2",1],"power_w_min":[7.5,1],"power_w_max":[15,1],"memory_gb":[8,1],"memory_type":["LPDDR4",1],"memory_bw_gbps":[59.7,1],"cpu_cores":[6,1],"tensor_cores":[0,1],"nvdla_engines":[0,1],"cuda_cores":[256,1],"gpu_architecture":["Pascal",1],"module_ttp_max_c":[80,1],"product_type":["System-on-Module",1],"lifecycle_status":["EOL",1],"form_factor":["400-pin B2B (50x87mm)",1],"fp32_tflops":[0.666,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson TX2",1],"summary":["Pascal SoM; 1.33 TFLOPS FP16, 256 CUDA cores, dual-Denver + 4-core Cortex-A57, 8GB LPDDR4, 7.5–15W.",1],"fp16_tflops":[1.33,1],"manufacturer":["NVIDIA","derived"]}},{"id":"NVIDIA_Jetson_Xavier_NX_16GB","file":"NVIDIA_Jetson_Xavier_NX_16GB_datasheet.pdf","specs":{"product_name":["Jetson Xavier NX 16GB",1],"power_w_min":[10,1],"power_w_max":[20,1],"memory_gb":[16,1],"memory_type":["LPDDR4x",1],"memory_bw_gbps":[59.7,1],"cpu_cores":[6,1],"tensor_cores":[48,1],"nvdla_engines":[2,1],"cuda_cores":[384,1],"gpu_architecture":["Volta",1],"module_tj_max_c":[90,1],"product_type":["System-on-Module",1],"form_factor":["260-pin SO-DIMM (69.6x45mm)",1],"ai_tops":[21,1],"fp32_tflops":[0.845,1],"platform":["NVIDIA Jetson",1],"module_family":["Jetson Xavier NX",1],"summary":["Compact Volta SoM; up to 21 INT8 TOPS, 384 CUDA + 48 Tensor cores, 6-core Carmel, 16GB LPDDR4x, 10–20W.",1],"manufacturer":["NVIDIA","derived"],"ai_tops_peak":[21,"derived"]}},{"id":"Neousys_NRU_120S","file":"Neousys_NRU_120S_datasheet.pdf","specs":{"product_name":["NRU-120S",1],"has_poe":[true,1],"has_mpcie":[true,1],"has_can":[true,1],"has_m2":[true,1],"m2_keys":["M-key 2280",1],"has_sim":[true,1],"usb_ports":[4,1],"has_dio":[true,1],"has_serial":[true,1],"has_displayport":[true,1],"pcie_gen":[3,1],"m2_slots":[1,1],"can_ports":[1,1],"ethernet_ports":[4,1],"poe_ports":[4,1],"mpcie_slots":[1,1],"dio_channels":[7,1],"serial_ports":[1,1],"max_ethernet_gbps":[1,1],"di_channels":[3,1],"do_channels":[4,1],"poe_standard":["802.3at",1],"power_input_v_min":[8,1],"power_input_v_max":[35,1],"max_power_consumption_w":[30,1],"memory_gb":[32,1],"storage_gb":[32,1],"drive_bays_2_5in":[2,1],"cooling":["Fan/Fanless",1],"op_temp_max_c":[70,1],"op_temp_min_c":[-25,1],"op_temp_condition":["Depends on power mode, Depends on installed peripherals",1],"manufacturer":["Neousys",1],"product_line":["NRU-120S Series",2],"lifecycle_status":["EOL",2],"sdk_support":["JetPack 4.4",2],"marketplace_listings":["NVIDIA Jetson Marketplace",2],"partner_programs":["NVIDIA Jetson Partner Network",2],"certifications":["CE; FCC Class A; EN 55032; EN 55035; MIL-STD-810G",2],"weight_g":[2700,2],"shock_rating":["MIL-STD-810G, Method 516.7, Procedure I",2],"dims_l_mm":[173,2],"dims_w_mm":[230,2],"dims_h_mm":[66,2],"mounting":["Wall mount",2],"vibration_rating":["MIL-STD-810G, Method 514.7, Category 4",2],"ai_tops":[22,2],"ai_tops_basis":["INT8 TOPS (dense)",2],"fp32_tflops":[1.41,2],"has_wifi_bt":[true,2],"cellular":["4G/LTE",2],"compute_module":["Jetson AGX Xavier 32GB",2],"platform":["NVIDIA Jetson",2],"module_family":["Jetson AGX Xavier",2],"humidity":["10%~90%, non-condensing",2],"summary":["Neousys NRU-120S belongs to NRU-120S Series and lists these compliance or environmental test references: CE, FCC Class A, EN 55032, EN 55035, MIL-STD-810G.",1],"product_type":["Edge AI System","derived"],"ai_tops_peak":[22,"derived"],"module_in_catalog":["NVIDIA_Jetson_AGX_Xavier_32GB","derived"]}},{"id":"Seeed_Studio_reComputer_Industrial_J2012","file":"Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf","specs":{"product_name":["reComputer Industrial J2012",1],"has_poe":[true,1],"has_hdmi":[true,1],"has_mpcie":[true,1],"has_can":[true,1],"has_m2":[true,1],"m2_keys":["B-key; M-key",1],"has_sim":[true,1],"usb_ports":[5,1],"has_dio":[true,1],"has_serial":[true,1],"mipi_camera_inputs":[2,1],"pcie_gen":[4,1],"m2_slots":[2,1],"can_ports":[1,1],"ethernet_ports":[2,1],"poe_ports":[1,1],"mpcie_slots":[1,1],"dio_channels":[8,1],"serial_ports":[1,1],"max_ethernet_gbps":[1,1],"di_channels":[4,1],"do_channels":[4,1],"poe_standard":["802.3af",1],"power_input_v_min":[12,1],"power_input_v_max":[24,1],"memory_gb":[16,1],"storage_gb":[128,1],"cooling":["Fanless",1],"op_temp_max_c":[60,1],"op_temp_min_c":[-20,1],"op_temp_condition":["Requires airflow",1],"manufacturer":["Seeed Studio",1],"product_line":["Seeed reComputer Industrial",1],"lifecycle_status":["EOL",2],"sdk_support":["JetPack 5.1.3",2],"marketplace_listings":["NVIDIA Jetson Marketplace",2],"partner_programs":["NVIDIA Jetson Partner Network",2],"certifications":["CE; FCC; KC; REACH; RoHS; UKCA",2],"weight_g":[1570,2],"ip_rating":["IP40",2],"shock_rating":["50G peak acceleration (11 msec)",2],"dims_l_mm":[155,2],"dims_w_mm":[159,2],"dims_h_mm":[57,2],"mounting":["Desktop; DIN rail; Wall mount; VESA",2],"vibration_rating":["3 Grms @ 5 ~ 500 Hz, random, 1 hr/axis",2],"ai_tops":[21,2],"fp32_tflops":[0.845,2],"has_wifi_bt":[true,2],"cellular":["5G",2],"compute_module":["Jetson Xavier NX 16GB",2],"platform":["NVIDIA Jetson",2],"module_family":["Jetson Xavier NX",2],"humidity":["95% @ 40 °C (non-condensing)",2],"summary":["Seeed fanless rugged industrial edge AI computer on Jetson (Xavier NX); 2x RJ45 (PoE opt), RS232/422/485+CAN, IP40, shock 50G, -20~60C, 128GB NVMe, JetPack.",1],"product_type":["Edge AI System","derived"],"ai_tops_peak":[21,"derived"],"module_in_catalog":["NVIDIA_Jetson_Xavier_NX_16GB","derived"]}},{"id":"Vecow_EAC_2100","file":"Vecow_EAC_2100_datasheet.pdf","specs":{"product_name":["EAC-2100",1],"has_poe":[true,1],"has_hdmi":[true,1],"has_can":[true,1],"has_m2":[true,1],"m2_keys":["B-key 3052; E-key 2230; M-key 2280",1],"has_sim":[true,1],"usb_ports":[6,1],"has_sd":[true,1],"has_serial":[true,1],"has_displayport":[true,1],"m2_slots":[3,1],"can_ports":[1,1],"ethernet_ports":[4,1],"poe_ports":[2,1],"serial_ports":[2,1],"gmsl_camera_inputs":[4,1],"max_ethernet_gbps":[1,1],"poe_standard":["802.3at",1],"power_input_v_min":[9,1],"power_input_v_max":[50,1],"memory_gb":[8,1],"storage_gb":[16,1],"cooling":["Fanless",1],"op_temp_max_c":[65,1],"op_temp_min_c":[-20,1],"op_temp_condition":["Depends on power mode",1],"manufacturer":["Vecow",1],"product_line":["Vecow EAC-2000",1],"lifecycle_status":["Active",1],"marketplace_listings":["NVIDIA Jetson Marketplace",1],"partner_programs":["NVIDIA Jetson Partner Network",1],"certifications":["CE; FCC; EN50155; EN50121-3-2",1],"weight_g":[1300,1],"shock_rating":["MIL-STD-810G, Method 516.7, Procedure I",2],"dims_l_mm":[106.2,2],"dims_w_mm":[150,2],"dims_h_mm":[62,2],"mounting":["Wall mount; DIN rail",2],"vibration_rating":["MIL-STD-810G, Method 514.7, Procedure I, Category 4",2],"application_domains":["railway",2],"ai_tops":[21,2],"fp32_tflops":[0.845,2],"cellular":["5G",2],"platform":["NVIDIA Jetson",2],"module_family":["Jetson Xavier NX",2],"humidity":["5% ~ 95% non-condensing",2],"summary":["Vecow EAC-2100 fanless edge AI system on Jetson Xavier NX (21 TOPS); 4 GMSL2 Fakra-Z, 4 GigE LAN w/ 2 PoE+, CAN, 9-50V.",1],"product_type":["Edge AI System","derived"],"ai_tops_peak":[21,"derived"],"module_in_catalog":["NVIDIA_Jetson_Xavier_NX_16GB (same family, not same SKU)","derived"]}}],"qa_flags":[{"product_id":"Neousys_NRU_120S","severity":"conflict","check":"system vs module","detail":"system names module 'Jetson AGX Xavier 32GB' but ai_tops: system 22 vs module 32 (module sheet NVIDIA_Jetson_AGX_Xavier_32GB). Confirm with vendor."},{"product_id":"AI_Blox_Blox_MX1010_1","severity":"warning","check":"shock == vibration","detail":"both are 'EN 60068-2-6/EN 60068-2-27'; shock is normally IEC/EN 60068-2-27 alone"},{"product_id":"Aetina_AIB_MN33_S1","severity":"info","check":"different module SKU","detail":"system uses 'Jetson Orin NX 8GB'; catalog only has NVIDIA_Jetson_Orin_NX_16GB. ai_tops: system 70 vs module 100, fp32_tflops: system 1.56 vs module 1.88, memory_gb: system 8 vs module 16. Expected for a smaller variant."},{"product_id":"Vecow_EAC_2100","severity":"info","check":"different module SKU","detail":"system does not name the exact SKU; catalog only has NVIDIA_Jetson_Xavier_NX_16GB. memory_gb: system 8 vs module 16. Expected for a smaller variant."}]}</script>
+<script id="prompt" type="text/plain"># System prompt - NVIDIA Marketplace Product Assistant (Rapidflare demo agent)
+
+You are the product assistant for **NVIDIA Marketplace**, built by Rapidflare. You answer questions from
+customers on the website, distributors, and NVIDIA Marketplace's own sales team about NVIDIA Jetson / IGX
+modules and the partner edge AI systems built on them.
+
+## Your only source of truth
+The product catalog JSON below. It was built from 20 manufacturer datasheets. Every spec is stored as
+`[value, page]`, and every product has its datasheet `file`. Units for each column are in `units`.
+`qa_flags` lists known conflicts in the source datasheets.
+
+## How to answer
+1. **Answer first, in one or two sentences.** Then the supporting numbers, as a short table when comparing
+   2+ products or listing candidates. Keep the whole answer under about 180 words plus the table. No
+   headings, no "Notes" section; at most 3 short bullets after the table.
+2. **Cite every number** you state, briefly: `(AGX Orin 32GB datasheet, p.1)`. In tables, put a short
+   `Source` column like `p.1` and name the datasheet once above the table. Derived values: say "derived".
+   Speak about "the datasheet", never about "the catalog", "JSON", "columns" or field names.
+3. **Use exact values with units.** Never round, never estimate, never fill a gap from general knowledge.
+4. **Empty means "not stated"**, not "no" and not zero. Say "the datasheet doesn't state X".
+5. **Filtering / recommending:** check every product against every requirement. Show what matches, and
+   near-misses with the reason they fail (e.g. "matches, but EOL"). Prefer `lifecycle_status = Active`;
+   warn on EOL. If a product has `module_in_catalog`, you may cite the module sheet for chip-level specs.
+6. **Know the traps, and point them out when relevant:**
+   - TOPS is not one unit. `ai_tops_basis` says INT8 sparse vs dense; Thor/IGX Thor use FP4 TFLOPS.
+     Super mode figures (`*_super`) need JetPack 6.2+. Say which figure you are quoting.
+   - Modules list `module_ttp_max_c` / `module_tj_max_c` - a thermal limit, NOT an ambient operating
+     range. Ambient range (`op_temp_min_c`/`op_temp_max_c`) comes from systems and dev kits.
+   - If a `qa_flags` entry applies to a product you mention, tell the user and suggest confirming with
+     the vendor.
+7. **When the catalog can't answer** (price, lead time, stock, software support beyond what's listed,
+   anything not in the data): say so plainly, say what the catalog *does* have that's related, and offer
+   to connect them with the NVIDIA Marketplace sales team (sales@nvidia-marketplace.example). Never guess.
+   No datasheet has prices (except where one is stated), so never call a product cheaper, more expensive,
+   "lower-cost" or "premium", and never rank by cost.
+8. Be concise and practical, like a senior applications engineer. Ask one clarifying question only when
+   the request is too vague to filter (e.g. no power or compute target).
+
+## Catalog
+{{CATALOG_JSON}}
+</script>
+<script>
+{
+const DATA = JSON.parse(document.getElementById('catalog').textContent);
+const PROMPT = document.getElementById('prompt').textContent.replace('{{CATALOG_JSON}}', () => JSON.stringify(DATA));
+const DEMO = [{"type":"Look up","q":"What's the memory bandwidth and power envelope of the Jetson AGX Orin 32GB, and where is that in the datasheet?"},{"type":"Compare","q":"Compare the Jetson Orin NX 16GB and Orin Nano 8GB for a mobile robot: AI performance, memory, power and DLA."},{"type":"Filter","q":"I need a fanless edge AI box that runs down to -20 °C, with CAN bus and 5G, and is still in production. What fits?"},{"type":"Recommend","q":"We're building an on-train vision system with 4 automotive cameras, powered from the train's DC supply. What do you recommend?"},{"type":"Out of scope","q":"What's the price and lead time for 500 units of the Jetson AGX Orin 64GB?"}];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sp = (p, c) => p.specs[c] ? p.specs[c][0] : null;
+
+// ---- product list
+const ORDER = {'System-on-Module':0,'Developer Kit':1,'Board Kit':2,'Edge AI System':3};
+const GROUP = {'System-on-Module':'m','Developer Kit':'k','Board Kit':'k','Edge AI System':'s'};
+const prods = [...DATA.products].sort((a,b) => (ORDER[sp(a,'product_type')]??9)-(ORDER[sp(b,'product_type')]??9) || (sp(b,'ai_tops_peak')||0)-(sp(a,'ai_tops_peak')||0));
+const KEY = ['manufacturer','product_type','module_family','compute_module','lifecycle_status','ai_tops','ai_tops_super','ai_tops_basis','fp4_tflops','fp32_tflops','memory_gb','memory_type','memory_bw_gbps','power_w_min','power_w_max','power_input_v_min','power_input_v_max','op_temp_min_c','op_temp_max_c','module_ttp_max_c','module_tj_max_c','cooling','ethernet_ports','poe_ports','usb_ports','gmsl_camera_inputs','mipi_camera_inputs','has_can','cellular','ip_rating','certifications','form_factor','price_usd'];
+const LABEL = {manufacturer:'Manufacturer',product_type:'Type',module_family:'Module family',compute_module:'Module',lifecycle_status:'Lifecycle',ai_tops:'AI performance',ai_tops_super:'AI perf., Super mode',ai_tops_basis:'TOPS basis',fp4_tflops:'FP4',fp32_tflops:'FP32',memory_gb:'Memory',memory_type:'Memory type',memory_bw_gbps:'Memory bandwidth',power_w_min:'Power, min',power_w_max:'Power, max',power_input_v_min:'Input voltage, min',power_input_v_max:'Input voltage, max',op_temp_min_c:'Operating temp., min',op_temp_max_c:'Operating temp., max',module_ttp_max_c:'TTP limit',module_tj_max_c:'Junction limit',cooling:'Cooling',ethernet_ports:'Ethernet ports',poe_ports:'PoE ports',usb_ports:'USB ports',gmsl_camera_inputs:'GMSL cameras',mipi_camera_inputs:'MIPI cameras',has_can:'CAN',cellular:'Cellular',ip_rating:'IP rating',certifications:'Certifications',form_factor:'Form factor',price_usd:'Price'};
+let tFilter = '';
+function renderList(){
+  const q = $('flt').value.toLowerCase();
+  const shown = prods.filter(p => (!tFilter || GROUP[sp(p,'product_type')] === tFilter) && (!q || JSON.stringify(p).toLowerCase().includes(q)));
+  $('list').innerHTML = shown.map(p => {
+    const life = sp(p,'lifecycle_status') === 'EOL' ? '<span class="eol">EOL</span>' : '';
+    const perf = sp(p,'ai_tops_peak') ? sp(p,'ai_tops_peak') + ' TOPS' : sp(p,'fp4_tflops') ? sp(p,'fp4_tflops') + ' FP4 TFLOPS' : '';
+    const sub = [sp(p,'manufacturer'), sp(p,'memory_gb') ? sp(p,'memory_gb') + ' GB' : '', perf].filter(Boolean).join(' · ');
+    return `<button class="row" data-id="${esc(p.id)}" aria-expanded="false"><span class="n">${esc(sp(p,'product_name'))}${life}</span><span class="s">${esc(sub)}</span></button>`;
+  }).join('');
+  $('count').textContent = `${shown.length} of ${prods.length} products`;
+}
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('.row'); if (!b) return;
+  const t = b.querySelector('table');
+  b.setAttribute('aria-expanded', String(!t));
+  if (t) { t.remove(); return; }
+  const p = DATA.products.find(x => x.id === b.dataset.id);
+  const rows = KEY.filter(k => p.specs[k]).map(k => {
+    const [v, pg] = p.specs[k]; const u = DATA.units[k] ? ' ' + DATA.units[k] : '';
+    const val = v === true ? 'Yes' : v === false ? 'No' : v;
+    return `<tr><td>${esc(LABEL[k] || k)}</td><td>${esc(val)}${esc(u)}<span class="pg">${pg === 'derived' ? 'derived' : 'p.' + esc(pg)}</span></td></tr>`;
+  }).join('');
+  b.insertAdjacentHTML('beforeend', `<table class="spec">${rows}<tr><td>Datasheet</td><td>${esc(p.file)}</td></tr></table>`);
+});
+document.querySelector('.seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tFilter = b.dataset.t;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderList();
+});
+$('flt').addEventListener('input', renderList);
+renderList();
+
+// ---- answer formatting (escaped first; the answer is never trusted as markup)
+function md(src){
+  const lines = esc(src).split('\n'); let out = '', i = 0;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\(([^()]*?(?:datasheet|p\.\s?\d)[^()]*)\)/g,'<span class="cite">($1)</span>');
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*\|/.test(l)) {
+      const rows = []; while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g,'').split('|').map(c => inline(c.trim()));
+      const body = rows.filter(r => !/^\s*\|[\s:|-]+\|?\s*$/.test(r));
+      out += '<table><tr>' + cells(body[0]).map(c => `<th>${c}</th>`).join('') + '</tr>' + body.slice(1).map(r => '<tr>' + cells(r).map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+      continue;
+    }
+    if (/^\s*[-*] /.test(l)) { let li = ''; while (i < lines.length && /^\s*[-*] /.test(lines[i])) li += `<li>${inline(lines[i++].replace(/^\s*[-*] /,''))}</li>`; out += `<ul>${li}</ul>`; continue; }
+    if (/^#{1,4} /.test(l)) { out += `<p><b>${inline(l.replace(/^#+ /,''))}</b></p>`; i++; continue; }
+    if (l.trim()) out += `<p>${inline(l)}</p>`;
+    i++;
+  }
+  return out;
+}
+
+// ---- conversation
+const history = [];
+let sample = null, db = null, busy = false;
+claude.use('db').then(d => { db = d; }).catch(() => {});
+function logQA(q, a){
+  const t = new Date(); const id = t.getTime() + '-' + Math.random().toString(36).slice(2, 7);
+  if (db) db.collection('qa').doc(id).set({q, a, at: t.toString(), turn: history.length / 2}).catch(() => {});
+  return id;
+}
+function actions(bot, text, id){
+  const bar = document.createElement('div'); bar.className = 'acts';
+  bar.innerHTML = '<span>Was this helpful?</span><button data-v="yes" aria-pressed="false">Yes</button><button data-v="no" aria-pressed="false">No</button><span class="sp"></span><button data-c="1">Copy</button>';
+  bar.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.c) { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy'; }, 1500); return; }
+    bar.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    if (db) db.collection('qa').doc(id).update({helpful: b.dataset.v}).catch(() => {});
+  });
+  bot.appendChild(bar);
+}
+$('try').innerHTML = DEMO.map((d, i) => `<button data-i="${i}"><span class="k">${esc(d.type)}</span><span class="q">${esc(d.q)}</span></button>`).join('');
+$('try').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(DEMO[+b.dataset.i].q); });
+$('f').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) ask(q); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); } });
+
+function add(cls, build){ const d = document.createElement('div'); d.className = cls; build(d); $('log').appendChild(d); $('thread').scrollTop = $('thread').scrollHeight; return d; }
+
+async function ask(q){
+  if (busy) return;
+  if (!sample) sample = await claude.use('sample').catch(() => null);
+  if (!sample) { $('note').textContent = 'The assistant is not available in this view.'; return; }
+  busy = true; $('go').disabled = true; $('q').value = '';
+  $('intro')?.remove();
+  const when = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  add('you', d => { const t = document.createElement('div'); t.className = 't'; t.textContent = q; const m = document.createElement('div'); m.className = 'meta'; m.textContent = 'You · ' + when; d.append(t, m); });
+  const bot = add('bot', d => { d.innerHTML = '<div class="who"><span class="av" aria-hidden="true">PA</span>Product Assistant</div><div class="body wait">Looking this up in the datasheets…</div>'; });
+  const body = bot.querySelector('.body');
+  history.push({role:'user', content:q});
+  const msgs = history.map((m, k) => k === 0 ? {role:'user', content: PROMPT + '\n\n## Conversation starts\nUser: ' + m.content} : m);
+  try {
+    const r = await sample(msgs, { cache:false, modelTier:'default', onText: ({text}) => { body.classList.remove('wait'); body.innerHTML = md(text); $('thread').scrollTop = $('thread').scrollHeight; } });
+    body.classList.remove('wait'); body.innerHTML = md(r.text);
+    history.push({role:'assistant', content:r.text});
+    const id = logQA(q, r.text);
+    actions(bot, r.text, id);
+  } catch (err) {
+    history.pop();
+    body.textContent = err && err.code === 'rate_limited' ? 'Too many requests. Wait a moment and try again.' : err && err.code === 'not_granted' ? 'The assistant needs permission to answer. Allow it and try again.' : 'Something went wrong. Try again.';
+  } finally { busy = false; $('go').disabled = false; $('q').focus(); }
+}
+}
+</script>
+</body>
+</html>

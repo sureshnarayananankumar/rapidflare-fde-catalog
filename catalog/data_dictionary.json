@@ -1,0 +1,821 @@
+[
+ {
+  "column": "product_id",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "Stable id (from the file name)",
+  "source_label": "(file / title)",
+  "products_with_value": 20
+ },
+ {
+  "column": "product_name",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "Product name (datasheet title)",
+  "source_label": "(file / title)",
+  "products_with_value": 20
+ },
+ {
+  "column": "manufacturer",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "Company that makes the product",
+  "source_label": "Manufacturer",
+  "products_with_value": 20
+ },
+ {
+  "column": "product_type",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "System-on-Module, Developer Kit, Board Kit, or Edge AI System (partner box)",
+  "source_label": "Device Type",
+  "products_with_value": 20
+ },
+ {
+  "column": "platform",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "NVIDIA Jetson or NVIDIA IGX",
+  "source_label": "Compute Platforms",
+  "products_with_value": 20
+ },
+ {
+  "column": "module_family",
+  "group": "Identity",
+  "unit": "",
+  "type": "list",
+  "description": "Jetson/IGX module family the product is built on",
+  "source_label": "Compute Module Families",
+  "products_with_value": 20
+ },
+ {
+  "column": "compute_module",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "Exact module SKU inside a partner system",
+  "source_label": "Compute Modules",
+  "products_with_value": 3
+ },
+ {
+  "column": "module_in_catalog",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "For partner systems: module datasheet(s) in this catalog of the same family. Derived.",
+  "source_label": "(derived)",
+  "products_with_value": 5
+ },
+ {
+  "column": "lifecycle_status",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "Active or EOL (end of life)",
+  "source_label": "Lifecycle Status",
+  "products_with_value": 5
+ },
+ {
+  "column": "price_usd",
+  "group": "Commercial",
+  "unit": "USD",
+  "type": "float",
+  "description": "List price, only when the datasheet states one (summary)",
+  "source_label": "(summary paragraph)",
+  "products_with_value": 1
+ },
+ {
+  "column": "product_line",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "Vendor product line or series",
+  "source_label": "Product Line",
+  "products_with_value": 5
+ },
+ {
+  "column": "sdk_support",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "JetPack version listed on the datasheet",
+  "source_label": "SDK Support",
+  "products_with_value": 3
+ },
+ {
+  "column": "lifecycle_until",
+  "group": "Identity",
+  "unit": "year",
+  "type": "int",
+  "description": "Guaranteed availability until (summary)",
+  "source_label": "(summary paragraph)",
+  "products_with_value": 1
+ },
+ {
+  "column": "gpu_architecture",
+  "group": "Compute",
+  "unit": "",
+  "type": "text",
+  "description": "Maxwell, Pascal, Volta, Ampere, Blackwell",
+  "source_label": "GPU Architecture",
+  "products_with_value": 15
+ },
+ {
+  "column": "cuda_cores",
+  "group": "Compute",
+  "unit": "cores",
+  "type": "int",
+  "description": "GPU CUDA cores",
+  "source_label": "GPU CUDA Cores",
+  "products_with_value": 15
+ },
+ {
+  "column": "tensor_cores",
+  "group": "Compute",
+  "unit": "cores",
+  "type": "int",
+  "description": "GPU Tensor cores",
+  "source_label": "Tensor Cores",
+  "products_with_value": 11
+ },
+ {
+  "column": "cpu_cores",
+  "group": "Compute",
+  "unit": "cores",
+  "type": "int",
+  "description": "CPU cores",
+  "source_label": "CPU Cores",
+  "products_with_value": 15
+ },
+ {
+  "column": "nvdla_engines",
+  "group": "Compute",
+  "unit": "engines",
+  "type": "int",
+  "description": "Deep Learning Accelerator engines",
+  "source_label": "NVDLA Engines",
+  "products_with_value": 10
+ },
+ {
+  "column": "ai_tops",
+  "group": "Performance",
+  "unit": "TOPS",
+  "type": "float",
+  "description": "Max AI performance as stated (see ai_tops_basis - not always comparable)",
+  "source_label": "Max AI Performance (TOPS)",
+  "products_with_value": 15
+ },
+ {
+  "column": "ai_tops_basis",
+  "group": "Performance",
+  "unit": "",
+  "type": "text",
+  "description": "How the TOPS figure was measured (INT8 sparse/dense)",
+  "source_label": "AI Performance Basis",
+  "products_with_value": 3
+ },
+ {
+  "column": "ai_tops_super",
+  "group": "Performance",
+  "unit": "TOPS",
+  "type": "float",
+  "description": "AI performance in Super mode (JetPack 6.2+)",
+  "source_label": "Max AI Performance, Super mode (TOPS)",
+  "products_with_value": 5
+ },
+ {
+  "column": "fp4_tflops",
+  "group": "Performance",
+  "unit": "TFLOPS",
+  "type": "float",
+  "description": "FP4 AI performance (Blackwell / Thor), sparse",
+  "source_label": "Max FP4 AI Performance (TFLOPS)",
+  "products_with_value": 4
+ },
+ {
+  "column": "fp32_tflops",
+  "group": "Performance",
+  "unit": "TFLOPS",
+  "type": "float",
+  "description": "GPU FP32 throughput",
+  "source_label": "Max FP32 TFLOPS",
+  "products_with_value": 15
+ },
+ {
+  "column": "fp32_tflops_super",
+  "group": "Performance",
+  "unit": "TFLOPS",
+  "type": "float",
+  "description": "GPU FP32 throughput in Super mode",
+  "source_label": "Max FP32 TFLOPS, Super mode",
+  "products_with_value": 4
+ },
+ {
+  "column": "fp16_tflops",
+  "group": "Performance",
+  "unit": "TFLOPS",
+  "type": "float",
+  "description": "FP16 throughput, older modules only (summary)",
+  "source_label": "(summary paragraph)",
+  "products_with_value": 2
+ },
+ {
+  "column": "ai_tops_peak",
+  "group": "Performance",
+  "unit": "TOPS",
+  "type": "float",
+  "description": "Highest TOPS figure on the sheet (base or Super mode). Derived.",
+  "source_label": "(derived)",
+  "products_with_value": 15
+ },
+ {
+  "column": "memory_gb",
+  "group": "Memory",
+  "unit": "GB",
+  "type": "float",
+  "description": "System memory",
+  "source_label": "Memory",
+  "products_with_value": 19
+ },
+ {
+  "column": "memory_type",
+  "group": "Memory",
+  "unit": "",
+  "type": "text",
+  "description": "LPDDR4 / LPDDR4x / LPDDR5 / LPDDR5X",
+  "source_label": "Memory Type",
+  "products_with_value": 15
+ },
+ {
+  "column": "memory_bw_gbps",
+  "group": "Memory",
+  "unit": "GB/s",
+  "type": "float",
+  "description": "Memory bandwidth",
+  "source_label": "Memory Bandwidth (GB/s)",
+  "products_with_value": 14
+ },
+ {
+  "column": "memory_bw_super_gbps",
+  "group": "Memory",
+  "unit": "GB/s",
+  "type": "float",
+  "description": "Memory bandwidth in Super mode",
+  "source_label": "Memory Bandwidth, Super mode (GB/s)",
+  "products_with_value": 3
+ },
+ {
+  "column": "storage_gb",
+  "group": "Memory",
+  "unit": "GB",
+  "type": "float",
+  "description": "Onboard storage (eMMC / NVMe)",
+  "source_label": "Onboard Storage",
+  "products_with_value": 5
+ },
+ {
+  "column": "drive_bays_2_5in",
+  "group": "Memory",
+  "unit": "bays",
+  "type": "int",
+  "description": "2.5\" drive bays",
+  "source_label": "2.5\" Drive Bays",
+  "products_with_value": 1
+ },
+ {
+  "column": "power_w_min",
+  "group": "Power",
+  "unit": "W",
+  "type": "float",
+  "description": "Module power modes (min-max) - min",
+  "source_label": "Power Envelope",
+  "products_with_value": 14
+ },
+ {
+  "column": "power_w_max",
+  "group": "Power",
+  "unit": "W",
+  "type": "float",
+  "description": "Module power modes (min-max) - max",
+  "source_label": "Power Envelope",
+  "products_with_value": 15
+ },
+ {
+  "column": "power_super_w_min",
+  "group": "Power",
+  "unit": "W",
+  "type": "float",
+  "description": "Power modes with Super mode enabled - min",
+  "source_label": "Power Envelope, Super mode",
+  "products_with_value": 4
+ },
+ {
+  "column": "power_super_w_max",
+  "group": "Power",
+  "unit": "W",
+  "type": "float",
+  "description": "Power modes with Super mode enabled - max",
+  "source_label": "Power Envelope, Super mode",
+  "products_with_value": 4
+ },
+ {
+  "column": "max_power_consumption_w",
+  "group": "Power",
+  "unit": "W",
+  "type": "float",
+  "description": "Max system power draw",
+  "source_label": "Max Power Consumption",
+  "products_with_value": 2
+ },
+ {
+  "column": "power_input_v_min",
+  "group": "Power",
+  "unit": "V",
+  "type": "float",
+  "description": "DC input voltage range - min",
+  "source_label": "Power Input",
+  "products_with_value": 5
+ },
+ {
+  "column": "power_input_v_max",
+  "group": "Power",
+  "unit": "V",
+  "type": "float",
+  "description": "DC input voltage range - max",
+  "source_label": "Power Input",
+  "products_with_value": 5
+ },
+ {
+  "column": "poe_standard",
+  "group": "Power",
+  "unit": "",
+  "type": "text",
+  "description": "802.3af (15.4 W/port) or 802.3at (30 W/port)",
+  "source_label": "PoE Standard",
+  "products_with_value": 4
+ },
+ {
+  "column": "poe_budget_w",
+  "group": "Power",
+  "unit": "W",
+  "type": "float",
+  "description": "Total PoE power available",
+  "source_label": "PoE Total Power Budget (W)",
+  "products_with_value": 1
+ },
+ {
+  "column": "op_temp_min_c",
+  "group": "Environment",
+  "unit": "°C",
+  "type": "temp",
+  "description": "Min ambient operating temperature of the device",
+  "source_label": "Min Operating Temp (device)",
+  "products_with_value": 6
+ },
+ {
+  "column": "op_temp_max_c",
+  "group": "Environment",
+  "unit": "°C",
+  "type": "temp",
+  "description": "Max ambient operating temperature of the device",
+  "source_label": "Max Operating Temp (device)",
+  "products_with_value": 6
+ },
+ {
+  "column": "op_temp_condition",
+  "group": "Environment",
+  "unit": "",
+  "type": "text",
+  "description": "Conditions attached to the temperature range",
+  "source_label": "Operating Temp Condition",
+  "products_with_value": 4
+ },
+ {
+  "column": "module_ttp_max_c",
+  "group": "Environment",
+  "unit": "°C",
+  "type": "temp",
+  "description": "Module thermal transfer plate limit (NOT ambient)",
+  "source_label": "Module Max TTP Temperature",
+  "products_with_value": 7
+ },
+ {
+  "column": "module_tj_max_c",
+  "group": "Environment",
+  "unit": "°C",
+  "type": "temp",
+  "description": "Module junction temperature limit (NOT ambient)",
+  "source_label": "Module Max Junction Temperature",
+  "products_with_value": 5
+ },
+ {
+  "column": "cooling",
+  "group": "Environment",
+  "unit": "",
+  "type": "text",
+  "description": "Fanless / Fan",
+  "source_label": "Cooling",
+  "products_with_value": 4
+ },
+ {
+  "column": "humidity",
+  "group": "Environment",
+  "unit": "",
+  "type": "text",
+  "description": "Humidity rating",
+  "source_label": "Humidity Rating",
+  "products_with_value": 4
+ },
+ {
+  "column": "ip_rating",
+  "group": "Environment",
+  "unit": "",
+  "type": "text",
+  "description": "Ingress protection",
+  "source_label": "IP Rating",
+  "products_with_value": 2
+ },
+ {
+  "column": "shock_rating",
+  "group": "Environment",
+  "unit": "",
+  "type": "text",
+  "description": "Shock test standard / level",
+  "source_label": "Shock Rating",
+  "products_with_value": 5
+ },
+ {
+  "column": "vibration_rating",
+  "group": "Environment",
+  "unit": "",
+  "type": "text",
+  "description": "Vibration test standard / level",
+  "source_label": "Vibration Rating",
+  "products_with_value": 5
+ },
+ {
+  "column": "ethernet_ports",
+  "group": "I/O",
+  "unit": "ports",
+  "type": "int",
+  "description": "Ethernet ports",
+  "source_label": "Ethernet Ports",
+  "products_with_value": 5
+ },
+ {
+  "column": "max_ethernet_gbps",
+  "group": "I/O",
+  "unit": "Gb/s",
+  "type": "gbe",
+  "description": "Fastest Ethernet port",
+  "source_label": "Max Ethernet Speed",
+  "products_with_value": 7
+ },
+ {
+  "column": "sfp_qsfp_ports",
+  "group": "I/O",
+  "unit": "ports",
+  "type": "int",
+  "description": "SFP/QSFP cages",
+  "source_label": "SFP/QSFP Ports",
+  "products_with_value": 1
+ },
+ {
+  "column": "has_poe",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "Power over Ethernet output",
+  "source_label": "PoE",
+  "products_with_value": 5
+ },
+ {
+  "column": "poe_ports",
+  "group": "I/O",
+  "unit": "ports",
+  "type": "int",
+  "description": "PoE ports",
+  "source_label": "PoE Port Count",
+  "products_with_value": 4
+ },
+ {
+  "column": "usb_ports",
+  "group": "I/O",
+  "unit": "ports",
+  "type": "int",
+  "description": "USB ports",
+  "source_label": "USB Ports",
+  "products_with_value": 5
+ },
+ {
+  "column": "has_hdmi",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "HDMI output",
+  "source_label": "HDMI",
+  "products_with_value": 4
+ },
+ {
+  "column": "has_displayport",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "DisplayPort output",
+  "source_label": "DisplayPort",
+  "products_with_value": 2
+ },
+ {
+  "column": "has_can",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "CAN bus",
+  "source_label": "CAN Bus",
+  "products_with_value": 5
+ },
+ {
+  "column": "can_ports",
+  "group": "I/O",
+  "unit": "ports",
+  "type": "int",
+  "description": "CAN ports",
+  "source_label": "CAN Port Count",
+  "products_with_value": 5
+ },
+ {
+  "column": "has_serial",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "RS-232/422/485 serial",
+  "source_label": "Serial COM",
+  "products_with_value": 4
+ },
+ {
+  "column": "serial_ports",
+  "group": "I/O",
+  "unit": "ports",
+  "type": "int",
+  "description": "Serial ports",
+  "source_label": "Serial Port Count",
+  "products_with_value": 4
+ },
+ {
+  "column": "has_dio",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "Digital I/O",
+  "source_label": "Digital IO",
+  "products_with_value": 4
+ },
+ {
+  "column": "dio_channels",
+  "group": "I/O",
+  "unit": "ch",
+  "type": "int",
+  "description": "Total digital I/O channels",
+  "source_label": "Digital I/O Channels (Total)",
+  "products_with_value": 4
+ },
+ {
+  "column": "di_channels",
+  "group": "I/O",
+  "unit": "ch",
+  "type": "int",
+  "description": "Digital input channels",
+  "source_label": "Digital Input Channels",
+  "products_with_value": 2
+ },
+ {
+  "column": "do_channels",
+  "group": "I/O",
+  "unit": "ch",
+  "type": "int",
+  "description": "Digital output channels",
+  "source_label": "Digital Output Channels",
+  "products_with_value": 2
+ },
+ {
+  "column": "mipi_camera_inputs",
+  "group": "I/O",
+  "unit": "inputs",
+  "type": "int",
+  "description": "MIPI CSI-2 camera inputs",
+  "source_label": "MIPI Camera Inputs",
+  "products_with_value": 2
+ },
+ {
+  "column": "gmsl_camera_inputs",
+  "group": "I/O",
+  "unit": "inputs",
+  "type": "int",
+  "description": "GMSL (automotive) camera inputs",
+  "source_label": "GMSL Camera Inputs",
+  "products_with_value": 1
+ },
+ {
+  "column": "has_m2",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "M.2 expansion",
+  "source_label": "M.2 Slot",
+  "products_with_value": 5
+ },
+ {
+  "column": "m2_slots",
+  "group": "I/O",
+  "unit": "slots",
+  "type": "int",
+  "description": "M.2 slots",
+  "source_label": "M.2 Slot Count",
+  "products_with_value": 4
+ },
+ {
+  "column": "m2_keys",
+  "group": "I/O",
+  "unit": "",
+  "type": "list",
+  "description": "M.2 key and size per slot",
+  "source_label": "M.2 Slots (Key / Size)",
+  "products_with_value": 4
+ },
+ {
+  "column": "has_mpcie",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "Mini-PCIe expansion",
+  "source_label": "mPCIe",
+  "products_with_value": 3
+ },
+ {
+  "column": "mpcie_slots",
+  "group": "I/O",
+  "unit": "slots",
+  "type": "int",
+  "description": "Mini-PCIe slots",
+  "source_label": "Mini-PCIe Slot Count",
+  "products_with_value": 3
+ },
+ {
+  "column": "pcie_gen",
+  "group": "I/O",
+  "unit": "gen",
+  "type": "int",
+  "description": "Highest PCIe generation",
+  "source_label": "PCIe Max Generation",
+  "products_with_value": 3
+ },
+ {
+  "column": "has_sim",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "SIM slot for cellular",
+  "source_label": "SIM Slot",
+  "products_with_value": 5
+ },
+ {
+  "column": "has_sd",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "SD / microSD slot",
+  "source_label": "SD/TF Card",
+  "products_with_value": 2
+ },
+ {
+  "column": "has_wifi_bt",
+  "group": "I/O",
+  "unit": "",
+  "type": "bool",
+  "description": "Wi-Fi / Bluetooth",
+  "source_label": "WiFi/Bluetooth",
+  "products_with_value": 4
+ },
+ {
+  "column": "cellular",
+  "group": "I/O",
+  "unit": "",
+  "type": "text",
+  "description": "4G/LTE or 5G",
+  "source_label": "Cellular",
+  "products_with_value": 5
+ },
+ {
+  "column": "form_factor",
+  "group": "Mechanical",
+  "unit": "",
+  "type": "text",
+  "description": "Module connector and size",
+  "source_label": "Form Factor",
+  "products_with_value": 12
+ },
+ {
+  "column": "dims_l_mm",
+  "group": "Mechanical",
+  "unit": "mm",
+  "type": "float",
+  "description": "Outer dimensions as listed (L x W x H) - length",
+  "source_label": "Dimensions",
+  "products_with_value": 6
+ },
+ {
+  "column": "dims_w_mm",
+  "group": "Mechanical",
+  "unit": "mm",
+  "type": "float",
+  "description": "Outer dimensions as listed (L x W x H) - width",
+  "source_label": "Dimensions",
+  "products_with_value": 6
+ },
+ {
+  "column": "dims_h_mm",
+  "group": "Mechanical",
+  "unit": "mm",
+  "type": "float",
+  "description": "Outer dimensions as listed (L x W x H) - height",
+  "source_label": "Dimensions",
+  "products_with_value": 6
+ },
+ {
+  "column": "weight_g",
+  "group": "Mechanical",
+  "unit": "g",
+  "type": "weight",
+  "description": "Weight",
+  "source_label": "Weight",
+  "products_with_value": 5
+ },
+ {
+  "column": "mounting",
+  "group": "Mechanical",
+  "unit": "",
+  "type": "list",
+  "description": "Mounting options",
+  "source_label": "Mounting Type",
+  "products_with_value": 3
+ },
+ {
+  "column": "certifications",
+  "group": "Compliance",
+  "unit": "",
+  "type": "list",
+  "description": "Certifications and test standards",
+  "source_label": "Certifications",
+  "products_with_value": 5
+ },
+ {
+  "column": "application_domains",
+  "group": "Compliance",
+  "unit": "",
+  "type": "list",
+  "description": "Target domains named on the sheet",
+  "source_label": "Application Domains",
+  "products_with_value": 1
+ },
+ {
+  "column": "marketplace_listings",
+  "group": "Compliance",
+  "unit": "",
+  "type": "list",
+  "description": "Marketplace listings",
+  "source_label": "Marketplace Listings",
+  "products_with_value": 4
+ },
+ {
+  "column": "partner_programs",
+  "group": "Compliance",
+  "unit": "",
+  "type": "list",
+  "description": "NVIDIA partner programs",
+  "source_label": "Partner Programs",
+  "products_with_value": 5
+ },
+ {
+  "column": "source_file",
+  "group": "Provenance",
+  "unit": "",
+  "type": "text",
+  "description": "Datasheet the row came from",
+  "source_label": "(file / title)",
+  "products_with_value": 20
+ },
+ {
+  "column": "summary",
+  "group": "Identity",
+  "unit": "",
+  "type": "text",
+  "description": "Datasheet summary paragraph, verbatim",
+  "source_label": "(summary paragraph)",
+  "products_with_value": 20
+ }
+]

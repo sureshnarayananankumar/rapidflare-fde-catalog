@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# Datasheet PDFs are not committed (see README: put them in ./datasheets)
+datasheets/*.pdf
+
+# runtime logs from the web app
+data/
+.env

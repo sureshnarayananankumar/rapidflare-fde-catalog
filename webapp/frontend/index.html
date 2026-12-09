@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Assistant | NVIDIA Marketplace</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="bar"><span class="mk" aria-hidden="true">NM</span><span class="co">NVIDIA Marketplace</span><span class="sep"></span><span class="app">Product Assistant</span><span class="by"><span class="status" id="status">Connecting…</span> &nbsp;Powered by Rapidflare</span></header>
+
+<div class="wrap">
+<aside class="side" aria-label="Products">
+  <div class="hd">
+    <h2>Products</h2>
+    <input id="flt" placeholder="Search name, family, vendor" aria-label="Search products">
+    <div class="seg" role="group" aria-label="Product type">
+      <button data-t="" aria-pressed="true">All</button><button data-t="m" aria-pressed="false">Modules</button><button data-t="k" aria-pressed="false">Kits</button><button data-t="s" aria-pressed="false">Systems</button>
+    </div>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="count" id="count"></div>
+</aside>
+
+<section class="main" aria-label="Assistant">
+  <div class="thread" id="thread"><div class="inner" id="log">
+    <div class="intro" id="intro">
+      <h1>Find the right module or system</h1>
+      <p>Ask about specs, compare parts, or describe your requirements. Answers come from 20 manufacturer datasheets, with the page for every figure.</p>
+      <div class="try-h">Suggested questions</div><div class="try" id="try"></div>
+    </div>
+  </div></div>
+  <div class="compose">
+    <form id="f"><textarea id="q" rows="1" placeholder="Ask about a product or describe your requirements" aria-label="Your question"></textarea><button class="go" id="go">Send</button></form>
+    <div class="fine" id="note">Prices and lead times are handled by the sales team. Questions are saved so the team can review answers.</div>
+  </div>
+</section>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

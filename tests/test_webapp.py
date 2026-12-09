@@ -1,0 +1,111 @@
+"""API + agent-loop tests. No network and no API key: the LLM is a scripted fake.
+
+Run:  PYTHONPATH=src pytest -q
+"""
+from types import SimpleNamespace as NS
+
+import pytest
+from fastapi.testclient import TestClient
+
+from webapp.backend import main
+from webapp.backend.agent import Agent
+
+client = TestClient(main.app)
+
+# The filter demo query, written as tool filters.
+FANLESS_5G = [
+    {"column": "cooling", "op": "eq", "value": "Fanless"},
+    {"column": "op_temp_min_c", "op": "lte", "value": -20},
+    {"column": "has_can", "op": "eq", "value": True},
+    {"column": "cellular", "op": "eq", "value": "5G"},
+    {"column": "lifecycle_status", "op": "eq", "value": "Active"},
+]
+
+
+def test_health():
+    r = client.get("/api/health").json()
+    assert r["status"] == "ok" and r["products"] == 20
+
+
+def test_products_by_type():
+    systems = client.get("/api/products", params={"type": "system"}).json()
+    assert {p["id"] for p in systems} == {"AI_Blox_Blox_MX1010_1", "Aetina_AIB_MN33_S1", "Neousys_NRU_120S",
+                                          "Seeed_Studio_reComputer_Industrial_J2012", "Vecow_EAC_2100"}
+    assert len(client.get("/api/products", params={"type": "module"}).json()) == 12
+
+
+def test_product_detail_has_page():
+    p = client.get("/api/products/NVIDIA_Jetson_AGX_Orin_32GB").json()
+    assert p["specs"]["memory_bw_gbps"] == {"value": 204.8, "unit": "GB/s", "page": 1, "origin": "spec table"}
+    assert client.get("/api/products/nope").status_code == 404
+
+
+def test_search_matches_demo_answer():
+    r = client.post("/api/search", json={"filters": FANLESS_5G}).json()
+    assert [m["id"] for m in r["matches"]] == ["Vecow_EAC_2100"]
+    near = {m["id"]: m["failed_filter"]["column"] for m in r["near_misses"]}
+    assert near == {"Seeed_Studio_reComputer_Industrial_J2012": "lifecycle_status",  # EOL
+                    "Aetina_AIB_MN33_S1": "cooling"}                                # not stated
+
+
+def test_not_stated_never_matches():
+    r = client.post("/api/search", json={"filters": [{"column": "ip_rating", "op": "ne", "value": "IP67"}]}).json()
+    assert [m["id"] for m in r["matches"]] == ["Seeed_Studio_reComputer_Industrial_J2012"]  # only IP40 is stated
+
+
+def test_search_rejects_unknown_column():
+    r = client.post("/api/search", json={"filters": [{"column": "price", "op": "lt", "value": 1}]})
+    assert r.status_code == 422 and "unknown column" in r.json()["detail"]
+
+
+def test_demo_has_five_recorded_answers():
+    d = client.get("/api/demo").json()
+    assert [x["type"] for x in d] == ["Look up", "Compare", "Filter", "Recommend", "Out of scope"]
+    assert all(x["recorded_answer"] for x in d)
+
+
+def test_chat_without_key_is_503(monkeypatch):
+    monkeypatch.setattr(main, "agent", Agent(main.catalog, None))
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "hi"}]})
+    assert r.status_code == 503
+
+
+class FakeLLM:
+    """First turn: call search_products. Second turn: answer in text."""
+    def __init__(self):
+        self.calls = []
+        self.messages = self
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        if len(self.calls) == 1:
+            return NS(stop_reason="tool_use", content=[
+                NS(type="tool_use", id="t1", name="search_products", input={"filters": FANLESS_5G})])
+        return NS(stop_reason="end_turn", content=[NS(type="text", text="The Vecow EAC-2100 fits (p.1).")])
+
+
+def test_chat_agent_loop(monkeypatch, tmp_path):
+    fake = FakeLLM()
+    monkeypatch.setattr(main, "agent", Agent(main.catalog, fake, model="test-model"))
+    monkeypatch.setattr(main, "LOG_DIR", tmp_path)
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "fanless, -20C, CAN, 5G?"}]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["answer"].startswith("The Vecow EAC-2100")
+    assert body["tool_calls"][0]["tool"] == "search_products"
+    assert {"datasheet": "Vecow_EAC_2100_datasheet.pdf", "page": 1} in body["sources"]
+    # the tool result sent back to the model contains the exact match
+    tool_msg = fake.calls[1]["messages"][-1]["content"][0]
+    assert tool_msg["type"] == "tool_result" and "Vecow_EAC_2100" in tool_msg["content"]
+    assert (tmp_path / "chat_log.jsonl").exists()
+
+
+def test_feedback(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "LOG_DIR", tmp_path)
+    r = client.post("/api/feedback", json={"question": "q", "answer": "a", "helpful": "yes"})
+    assert r.json() == {"ok": True} and (tmp_path / "feedback.jsonl").read_text().count("\n") == 1
+
+
+def test_ui_served():
+    assert "Product Assistant" in client.get("/").text
+    assert client.get("/static/app.js").status_code == 200

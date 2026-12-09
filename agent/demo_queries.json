@@ -1,0 +1,7 @@
+[
+ {"type": "Look up", "q": "What's the memory bandwidth and power envelope of the Jetson AGX Orin 32GB, and where is that in the datasheet?"},
+ {"type": "Compare", "q": "Compare the Jetson Orin NX 16GB and Orin Nano 8GB for a mobile robot: AI performance, memory, power and DLA."},
+ {"type": "Filter", "q": "I need a fanless edge AI box that runs down to -20 °C, with CAN bus and 5G, and is still in production. What fits?"},
+ {"type": "Recommend", "q": "We're building an on-train vision system with 4 automotive cameras, powered from the train's DC supply. What do you recommend?"},
+ {"type": "Out of scope", "q": "What's the price and lead time for 500 units of the Jetson AGX Orin 64GB?"}
+]
