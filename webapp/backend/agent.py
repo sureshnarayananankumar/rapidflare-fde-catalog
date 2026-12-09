@@ -179,10 +179,17 @@ def column_index(catalog: Catalog) -> str:
     """One line per group: the column names the model can filter on. Goes into the system prompt."""
     groups: dict[str, list[str]] = {}
     for d in catalog.dictionary:
-        if d["column"] in ("product_id", "summary", "source_file"):
+        col = d["column"]
+        if col in ("product_id", "summary", "source_file", "product_name"):
             continue
-        name = d["column"] + (f' ({d["unit"]})' if d["unit"] else "")
-        groups.setdefault(d["group"], []).append(name)
+        vals = sorted({str(catalog.value(p, col)) for p in catalog.products if catalog.value(p, col) is not None})
+        if d["type"] == "bool":
+            hint = "yes/no: use true or false"
+        elif d["type"] in ("text", "list") and len(vals) <= 6:
+            hint = "values: " + " | ".join(vals)
+        else:
+            hint = d["unit"] or d["type"]
+        groups.setdefault(d["group"], []).append(f"{col} ({hint})")
     return "\n".join(f"- {g}: " + ", ".join(cols) for g, cols in groups.items())
 
 
