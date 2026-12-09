@@ -9,7 +9,7 @@ built for a pre-sales demo.
 [![Values verified](https://img.shields.io/badge/values%20verified-508%2F508-216e4e?style=for-the-badge)](#what-i-noticed-reviewing-my-own-catalog)
 [![No LLM in pipeline](https://img.shields.io/badge/pipeline-no%20LLM-1d2b3a?style=for-the-badge)](src/catalog_pipeline)
 
-| | |
+| Resource | Link |
 |---|---|
 | **Live demo** | **https://nvidia-marketplace-assistant.onrender.com** (free hosting: the first visit after 15 idle minutes takes ~50 s to wake) |
 | Excel catalog | [`catalog/nvidia_marketplace_catalog.xlsx`](catalog/nvidia_marketplace_catalog.xlsx): 20 products × 91 columns, every value with datasheet + page |
