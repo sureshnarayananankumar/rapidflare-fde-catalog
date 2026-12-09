@@ -125,9 +125,20 @@ def _compact(result: Any) -> Any:
                 unit = f' {sp["unit"]}' if sp.get("unit") else ""
                 where = f'p.{sp["page"]}' if sp.get("page") else "derived"
                 out[col] = f'{sp["value"]}{unit} ({where})'
-            for k in ("qa_flags", "failed_filter"):
-                if result.get(k):
-                    out[k] = result[k]
+            if result.get("qa_flags"):  # plain-language name: models repeat key names to users
+                out["datasheet_caveats"] = [f["detail"] for f in result["qa_flags"]]
+            if result.get("failed_filter"):
+                ff = result["failed_filter"]
+                actual = "not stated on the datasheet" if ff.get("actual") is None else ff["actual"]
+                out["why_not"] = f'{ff["column"]} is {actual}'
+            return out
+        if "matches" in result and "near_misses" in result:  # search result: spell out what to tell the user
+            out = {k: _compact(v) for k, v in result.items()}
+            out["tell_the_user_about_these_close_alternatives"] = [
+                f'{n["specs"].get("product_name", {}).get("value", n["id"])}: '
+                f'{n["failed_filter"]["column"]} is '
+                f'{"not stated" if n["failed_filter"].get("actual") is None else n["failed_filter"]["actual"]}'
+                for n in result["near_misses"]]
             return out
         return {k: _compact(v) for k, v in result.items()}
     if isinstance(result, list):
